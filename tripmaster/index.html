@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Rally Trip</title>
+<style>
+:root{--bg:#000;--ink:#fff;--dim:#8a8a8a;--line:#262626;--acc:#ffd400;--bad:#ff2d2d;--ok:#2bd46a;--btn:#161616}
+body.day{--bg:#fff;--ink:#000;--dim:#555;--line:#ccc;--acc:#c79a00;--btn:#eee}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template-rows:auto 1fr 1fr auto;gap:6px}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:14px;color:var(--dim)}
+.bar .sp{flex:1}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad);display:inline-block;vertical-align:middle;margin-right:6px}
+.dot.ok{background:var(--ok)}.dot.mid{background:var(--acc)}
+.panel{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+.cell{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px;position:relative;overflow:hidden}
+.cell+.cell{border-left:1px solid var(--line)}
+.lbl{font-size:13px;color:var(--dim);letter-spacing:.04em}
+.big{font-variant-numeric:tabular-nums;font-weight:800;line-height:.95;font-size:clamp(48px,19vw,150px)}
+.mid{font-variant-numeric:tabular-nums;font-weight:700;font-size:clamp(28px,9vw,64px);line-height:1}
+.unit{font-size:15px;color:var(--dim)}
+.cap{color:var(--acc)}
+.arrow{width:clamp(44px,14vw,90px);height:clamp(44px,14vw,90px);transition:transform .25s linear}
+.dev{white-space:nowrap;font-size:clamp(16px,4.5vw,28px);font-weight:700;margin-top:4px;min-height:1.2em}
+.trip .row{display:flex;gap:6px;margin-top:6px}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:10px;min-height:48px;min-width:52px;padding:0 10px;font-size:18px}
+button:active{background:var(--acc);color:#000}
+.foot{display:flex;gap:6px;padding:6px 8px;overflow-x:auto}
+.foot button{flex:1;font-size:15px}
+.alarm .speedcell{background:var(--bad);animation:fl .5s steps(2) infinite}
+@keyframes fl{50%{background:transparent}}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+.sheet.on{display:flex}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(420px,100%);max-height:90vh;overflow:auto;user-select:text}
+.card h2{margin:0 0 10px;font-size:20px}
+.card label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+.card input[type=number]{width:110px;font-size:18px;padding:8px;background:var(--btn);color:var(--ink);border:1px solid var(--line);border-radius:8px;text-align:right}
+.card input[type=checkbox]{width:26px;height:26px}
+.card .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.card .acts button{flex:1}
+.note{font-size:13px;color:var(--dim);margin-top:10px;line-height:1.4}
+#start{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+#start button{font-size:24px;padding:0 28px;min-height:64px;background:var(--acc);color:#000;border:0}
+#start p{color:var(--dim);max-width:360px;margin:0}
+@media (orientation:landscape){
+ .app{grid-template-rows:auto 1fr auto;grid-template-columns:1fr 1fr}
+ .bar,.foot{grid-column:1/-1}
+ .panel{border-top:0}.panel.trip{border-left:1px solid var(--line)}
+ .big{font-size:clamp(48px,13vh,150px)}
+ .mid{font-size:clamp(28px,11vh,64px)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="start">
+ <svg viewBox="0 0 512 512" width="96" height="96"><circle cx="256" cy="256" r="170" fill="none" stroke="#ffd400" stroke-width="28"/><path d="M256 110 L310 290 L256 260 L202 290 Z" fill="#ffd400"/></svg>
+ <h1 style="margin:0">Rally Trip</h1>
+ <p>Velocidad y CAP por GPS, parcial y total. Necesita permiso de ubicación y mantiene la pantalla encendida.</p>
+ <button id="go">Arrancar GPS</button>
+ <p id="err" style="color:var(--bad)"></p>
+</div>
+
+<div class="app" id="app">
+ <div class="bar"><span><span class="dot" id="gdot"></span><span id="gtxt">Sin GPS</span></span><span class="sp"></span><span id="clock">--:--:--</span></div>
+
+ <div class="panel">
+  <div class="cell speedcell">
+   <span class="lbl">VELOCIDAD</span>
+   <span class="big" id="spd">0</span>
+   <span class="unit">km/h · máx <b id="vmax">0</b> · media <b id="vavg">0</b></span>
+  </div>
+  <div class="cell" id="capcell">
+   <span class="lbl">CAP <span id="capmode"></span></span>
+   <span class="big cap" id="cap">---</span>
+   <svg class="arrow" id="arr" viewBox="-50 -50 100 100"><circle r="46" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><path d="M0-40 L18 24 L0 12 L-18 24Z" fill="var(--acc)"/></svg>
+   <span class="dev" id="dev"></span>
+  </div>
+ </div>
+
+ <div class="panel trip">
+  <div class="cell">
+   <span class="lbl">PARCIAL km</span>
+   <span class="big" id="par">0.00</span>
+   <div class="row"><button data-adj="-0.01">−</button><button id="rp">0</button><button data-adj="0.01">+</button></div>
+  </div>
+  <div class="cell">
+   <span class="lbl">TOTAL km</span>
+   <span class="mid" id="tot">0.0</span>
+   <span class="lbl" style="margin-top:8px">PRECISIÓN</span>
+   <span class="mid" style="font-size:clamp(20px,6vw,36px)" id="acc">-- m</span>
+  </div>
+ </div>
+
+ <div class="foot">
+  <button id="bcap">CAP obj.</button>
+  <button id="blim">Límite</button>
+  <button id="bset">Ajustes</button>
+  <button id="bfs">⛶</button>
+ </div>
+</div>
+
+<div class="sheet" id="sh"><div class="card" id="shc"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const R=6371000,rad=Math.PI/180;
+const LS='rallytrip';
+let S={par:0,tot:0,vmax:0,mvTime:0,target:null,limit:0,decl:0,step:0.01,day:false,beep:true,minAcc:30};
+try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+
+let last=null,anchor=null,heading=null,speed=0,watch=null,lock=null,lastFix=0,actx=null,beepT=0,sim=null;
+
+const hav=(a,b)=>{const dLa=(b.lat-a.lat)*rad,dLo=(b.lon-a.lon)*rad;const h=Math.sin(dLa/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const brg=(a,b)=>{const y=Math.sin((b.lon-a.lon)*rad)*Math.cos(b.lat*rad);const x=Math.cos(a.lat*rad)*Math.sin(b.lat*rad)-Math.sin(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((b.lon-a.lon)*rad);return (Math.atan2(y,x)/rad+360)%360};
+const norm=d=>((d%360)+360)%360;
+const card=d=>['N','NE','E','SE','S','SO','O','NO'][Math.round(d/45)%8];
+
+function onPos(p){
+ const c=p.coords,t=p.timestamp||Date.now();
+ const pt={lat:c.latitude,lon:c.longitude,t,acc:c.accuracy};
+ lastFix=Date.now();
+ $('acc').textContent=Math.round(c.accuracy)+' m';
+ if(c.accuracy>S.minAcc){status();return}
+ let v=(c.speed!=null&&!isNaN(c.speed))?c.speed:null;
+ if(last){
+  const d=hav(last,pt),dt=(t-last.t)/1000;
+  if(v==null&&dt>0)v=d/dt;
+  // acumula solo si hay movimiento real (evita deriva parado)
+  if(dt>0&&(v>0.8||d>Math.max(5,c.accuracy))&&d/Math.max(dt,0.1)<90){
+   S.par+=d/1000;S.tot+=d/1000;if(v>0.8)S.mvTime+=dt;
+  }
+ }
+ v=v||0;
+ speed=speed*0.3+v*0.7; if(v<0.5)speed=v;
+ if(speed*3.6>S.vmax&&c.accuracy<=20)S.vmax=speed*3.6;
+ // CAP: rumbo GPS si se mueve; si no lo da, rumbo entre puntos separados >=8 m
+ if(v>1.5&&c.heading!=null&&!isNaN(c.heading)){heading=c.heading}
+ else if(anchor){const d=hav(anchor,pt);if(d>=8){heading=brg(anchor,pt);anchor=pt}}
+ if(!anchor||v<0.5)anchor=pt;
+ last=pt;
+ render();save();
+}
+function onErr(e){$('gtxt').textContent='GPS: '+(e.code===1?'permiso denegado':e.code===3?'sin señal':'error');$('gdot').className='dot';if(e.code===1){$('err').textContent='Permiso de ubicación denegado. Actívalo en el navegador.';$('start').style.display='flex'}}
+
+function status(){
+ const age=(Date.now()-lastFix)/1000;
+ const a=parseFloat($('acc').textContent)||999;
+ const d=$('gdot');
+ if(!lastFix||age>5){d.className='dot';$('gtxt').textContent=sim?'SIMULACIÓN':'Buscando GPS…'}
+ else if(a<=15){d.className='dot ok';$('gtxt').textContent=sim?'SIMULACIÓN':'GPS OK'}
+ else{d.className='dot mid';$('gtxt').textContent='GPS débil'}
+}
+
+function render(){
+ const kmh=speed*3.6;
+ $('spd').textContent=Math.round(kmh);
+ $('vmax').textContent=Math.round(S.vmax);
+ $('vavg').textContent=S.mvTime>5?Math.round(S.tot*1000/S.mvTime*3.6):0;
+ $('par').textContent=S.par.toFixed(2);
+ $('tot').textContent=S.tot.toFixed(1);
+ if(heading!=null){
+  const h=norm(heading-S.decl);
+  $('cap').textContent=String(Math.round(h)%360).padStart(3,'0');
+  $('arr').style.transform='rotate('+h+'deg)';
+  $('capmode').textContent=card(h)+(S.decl?' · mag':'');
+  if(S.target!=null){
+   let dv=norm(S.target-h);if(dv>180)dv-=360;
+   const ad=Math.abs(Math.round(dv));
+   $('dev').textContent=ad<=3?'✓ '+String(S.target).padStart(3,'0'):(dv>0?'→ ':'← ')+ad+'° (obj '+String(S.target).padStart(3,'0')+')';
+   $('dev').style.color=ad<=5?'var(--ok)':ad<=20?'var(--acc)':'var(--bad)';
+  }else $('dev').textContent='';
+ }
+ const over=S.limit>0&&kmh>S.limit+0.5;
+ $('app').classList.toggle('alarm',over);
+ if(over&&S.beep&&Date.now()-beepT>800){beepT=Date.now();beep()}
+ status();
+}
+
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=2200;g.gain.value=.3;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.18)}catch(e){}if(navigator.vibrate)navigator.vibrate(150)}
+
+async function wake(){try{if('wakeLock'in navigator){lock=await navigator.wakeLock.request('screen')}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watch!=null)wake()});
+
+function start(){
+ try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+ if(!('geolocation'in navigator)){$('err').textContent='Este navegador no tiene GPS.';return}
+ if(!isSecureContext){$('err').textContent='Abre la app por HTTPS: el navegador bloquea el GPS en http.';}
+ watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:10000});
+ $('start').style.display='none';wake();
+}
+$('go').onclick=start;
+
+// Botones parcial
+document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>{const s=parseFloat(b.dataset.adj)>0?S.step:-S.step;S.par=Math.max(0,S.par+s);render();save()});
+$('rp').onclick=()=>{S.par=0;render();save()};
+
+// Hojas
+const sh=$('sh'),shc=$('shc');
+const close=()=>sh.classList.remove('on');
+sh.onclick=e=>{if(e.target===sh)close()};
+function pad(title,val,cb,extra=''){
+ let v=val;
+ shc.innerHTML='<h2>'+title+'</h2><div class="big cap" id="pv" style="text-align:center;font-size:72px">'+v+'</div>'+
+ '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">'+[1,2,3,4,5,6,7,8,9,'C',0,'⌫'].map(k=>'<button data-k="'+k+'">'+k+'</button>').join('')+'</div>'+
+ '<div class="acts"><button id="pok" style="background:var(--acc);color:#000">OK</button><button id="poff">Quitar</button><button id="pcan">Cancelar</button></div>'+extra;
+ const pv=$('pv');
+ shc.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='C')v='';else if(k==='⌫')v=String(v).slice(0,-1);else if(String(v).length<3)v=(v==='0'?'':String(v))+k;pv.textContent=v||'0'});
+ $('pok').onclick=()=>{cb(v===''?null:parseInt(v,10));close()};
+ $('poff').onclick=()=>{cb(null);close()};
+ $('pcan').onclick=close;
+ sh.classList.add('on');
+}
+$('bcap').onclick=()=>pad('CAP objetivo (0–359)',S.target??'',n=>{S.target=n==null?null:norm(n);render();save()});
+$('blim').onclick=()=>pad('Límite zona (km/h)',S.limit||'',n=>{S.limit=n||0;render();save()});
+
+$('bset').onclick=()=>{
+ shc.innerHTML='<h2>Ajustes</h2>'+
+ '<label>Paso corrección parcial (km)<input type="number" id="sstep" step="0.01" min="0.01" value="'+S.step+'"></label>'+
+ '<label>Declinación magnética (° E +, O −)<input type="number" id="sdecl" step="0.1" value="'+S.decl+'"></label>'+
+ '<label>Precisión mínima aceptada (m)<input type="number" id="sacc" min="5" max="100" value="'+S.minAcc+'"></label>'+
+ '<label>Pitido alarma velocidad<input type="checkbox" id="sbeep" '+(S.beep?'checked':'')+'></label>'+
+ '<label>Modo día (fondo blanco)<input type="checkbox" id="sday" '+(S.day?'checked':'')+'></label>'+
+ '<div class="acts"><button id="stot">Reset total</button><button id="svmax">Reset máx/media</button><button id="ssim">'+(sim?'Parar simulación':'Simular')+'</button></div>'+
+ '<div class="acts"><button id="sok" style="background:var(--acc);color:#000">Guardar</button></div>'+
+ '<p class="note">CAP = rumbo GPS sobre el terreno (verdadero). Con declinación ≠ 0 se muestra magnético. Por debajo de ~5 km/h el CAP se congela en el último valor válido.</p>';
+ $('stot').onclick=()=>{S.tot=0;S.par=0;render();save()};
+ $('svmax').onclick=()=>{S.vmax=0;S.mvTime=0;render();save()};
+ $('ssim').onclick=()=>{toggleSim();close()};
+ $('sok').onclick=()=>{S.step=Math.max(0.001,parseFloat($('sstep').value)||0.01);S.decl=parseFloat($('sdecl').value)||0;S.minAcc=parseInt($('sacc').value,10)||30;S.beep=$('sbeep').checked;S.day=$('sday').checked;document.body.classList.toggle('day',S.day);render();save();close()};
+ sh.classList.add('on');
+};
+
+$('bfs').onclick=()=>{const d=document.documentElement;try{if(!document.fullscreenElement)(d.requestFullscreen||d.webkitRequestFullscreen).call(d);else document.exitFullscreen()}catch(e){}try{screen.orientation.lock&&screen.orientation.lock('any').catch(()=>{})}catch(e){}};
+
+// Simulación: recorrido en curva para probar sin coche
+function toggleSim(){
+ if(sim){clearInterval(sim);sim=null;status();return}
+ let lat=31.63,lon=-8.0,h=40,t=Date.now();
+ sim=setInterval(()=>{h=norm(h+(Math.random()*6-2));const v=14+Math.random()*6;t+=1000;
+  lat+=v*Math.cos(h*rad)/R/rad;lon+=v*Math.sin(h*rad)/(R*Math.cos(lat*rad))/rad;
+  onPos({timestamp:t,coords:{latitude:lat,longitude:lon,accuracy:6,speed:v,heading:h}})},1000);
+}
+
+setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('es-ES',{hour12:false});status()},1000);
+document.body.classList.toggle('day',S.day);
+render();
+if('serviceWorker'in navigator&&isSecureContext){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if(location.hash==='#sim'){$('start').style.display='none';toggleSim()}
+}
+</script>
+</body>
+</html>
