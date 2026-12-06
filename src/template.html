@@ -719,7 +719,8 @@ function navTarget(){
   const notes=notesSorted(),A=anchorsResolved(notes);
   let est=null;if(A.some(a=>a.km===null)){if(!EST)EST=estimate();est=EST&&EST.est}
   const list=A.map(a=>({...a,km:a.km!==null?a.km:((est||[]).find(u=>u.name===a.name)||{}).km??null})).filter(a=>a.km!==null&&a.km>TRIP+0.05).sort((a,b)=>a.km-b.km);
-  const t=list[0];return t?{name:t.name,c:t.c,mode:`Siguiente punto con coordenadas · km ${t.km.toFixed(1)}`}:null;
+  const t=list[0];if(t)return{name:t.name,c:t.c,mode:`Siguiente punto con coordenadas · km ${t.km.toFixed(1)}`};
+  const st=A.find(a=>a.km===0);return st&&(!notes.length||TRIP<0.3)?{name:st.name,c:st.c,mode:"Enlace: flecha a la salida"}:null;
 }
 function navRender(legCap,capMode){
   const t=navTarget(),moving=G.spd!==null?G.spd>1.2:G.course!==null;
@@ -882,7 +883,7 @@ function pilotRender(c){
   $("#pGps").hidden=G.on;$("#pProj").textContent=PROJ?"Quitar proy.":"Proyectar";
   const moving=G.spd!==null?G.spd>1.2:G.course!==null;
   let hd=null;if(moving&&G.course!==null)hd=G.course;else if(G.compass!==null)hd=G.compass;else if(G.course!==null)hd=G.course;
-  let b=null,lab="—";const t=(PROJ||BACK)?navTarget():null;
+  let b=null,lab="—";let t=(PROJ||BACK)?navTarget():null;if(!t){const q=navTarget();if(q&&q.mode.startsWith("Enlace"))t=q}
   if(t&&G.pos){b=brg(G.pos,t.c);const d=hav(G.pos,t.c);lab=t.name+" · "+(d<1000?Math.round(d)+" m":(d/1000).toFixed(1)+" km")}
   else if(legCap!==null&&legCap!==undefined){b=legCap;lab="CAP "+legCap+"°"}
   $("#pCap").textContent=lab;const rel=$("#pRel");
@@ -919,7 +920,8 @@ $("#importFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";
 async function pullStages(manual){
   if(HAS||location.protocol==="file:")return;
   try{const r=await fetch("stages/index.json",{cache:"no-store"});if(!r.ok)throw 0;const list=await r.json(),got=ls.get("rbgps-pub")||{};let n=0,last=null;
-    for(const it of list){if(got[it.id]===it.updated)continue;
+    for(const it of list){if(it.removed){try{localStorage.removeItem("rbgps-"+it.id);localStorage.removeItem("rbgps-trip-"+it.id)}catch(e){}continue}
+      if(got[it.id]===it.updated)continue;
       const j=await(await fetch("stages/"+it.file,{cache:"no-store"})).json();if(!j||!j.state)continue;
       j.state.id=it.id;ls.set("rbgps-"+it.id,j.state);const im={...(j.images||{})};delete im.legend;await idb.put(it.id,im);got[it.id]=it.updated;n++;last={st:j.state,im}}
     ls.set("rbgps-pub",got);
