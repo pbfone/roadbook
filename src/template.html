@@ -231,7 +231,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
     </div>
     <div class="ctl">
       <button id="gpsBtn" class="go">Arrancar GPS</button>
-      <button id="calBtn" class="cal">Calibrar ▶ siguiente</button>
+      <button id="calBtn" class="cal">Estoy en la actual ✓</button>
       <button id="pickBtn">Estoy en viñeta…</button>
     </div>
     <div class="banner" id="speedBanner" hidden></div>
@@ -346,7 +346,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <div class="pnext" id="pNext"></div>
   <svg id="pRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg>
   <div class="pcap"><strong id="pCap">—</strong><span id="pRel"></span></div>
-  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Calibrar ▶ siguiente</button><button id="pPick">Viñeta…</button><button id="pExit">Copiloto</button></div>
+  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Estoy en la actual ✓</button><button id="pPick">Viñeta…</button><button id="pExit">Copiloto</button></div>
 </div>
 <div class="modal" id="pickView" hidden>
   <div class="row"><strong style="color:#fff;flex:1;font:700 22px var(--display)">¿En qué viñeta estás?</strong><button id="pickClose" class="primary">Cerrar</button></div>
@@ -657,7 +657,7 @@ function card(n,kind){
   const left=n.km-TRIP,chips=[];
   if(n.cp)chips.push(`<span class="chip cp">CP</span>`);if(n.dz)chips.push(`<span class="chip dz">DZ ${esc(n.dz)}</span>`);if(n.fz)chips.push(`<span class="chip fz">FZ</span>`);
   if(n.wp)chips.push(`<span class="chip wp">WP ${esc(n.wp)} · ${esc(WPN[n.wp]||"")}</span>`);
-  const lab=kind==="next"?"Siguiente":kind==="prev"?"Actual":"";
+  const lab=kind==="next"?"Actual":kind.includes("first")?"Siguiente":"";
   const crop=vigHTML(n,false),gl=gloss(n.text);
   const body=crop||`<div class="plain"><span class="km">${n.km.toFixed(2)} <small>Nº ${esc(n.n??"–")}</small></span>${n.cap!==null?`<span class="capbig">${n.capk===">"?"→":""}${n.cap}°</span>`:""}${n.danger?`<span class="dg">${"!".repeat(n.danger)}</span>`:""}${n.text?`<span>${esc(n.text)}</span>`:""}</div>`;
   return `<div class="ri ${kind} ${kind==="next"&&n.danger>=2&&left<0.25?"alert":""}">
@@ -674,7 +674,7 @@ function raceRender(){
   const notes=notesSorted();
   let pi=-1;notes.forEach((n,i)=>{if(n.km<=TRIP+0.005)pi=i});
   const prev=notes[pi],next=notes[pi+1],after=notes[pi+2];
-  $("#cards").innerHTML=notes.length?card(prev,"prev")+card(next,"next")+notes.slice(pi+2,pi+6).map(n=>card(n,"after")).join(""):`<section><p class="hint">Sin viñetas. Ve a Roadbook y lee las fotos o mételas a mano.</p></section>`;
+  $("#cards").innerHTML=notes.length?card(next,"next")+notes.slice(pi+2,pi+7).map((n,i)=>card(n,i?"after":"after first")).join(""):`<section><p class="hint">Sin viñetas. Ve a Roadbook y lee las fotos o mételas a mano.</p></section>`;
   document.querySelectorAll("#cards .vig").forEach(b=>b.onclick=()=>openPage(b.dataset.page));
   const nx=document.querySelector(".ri.prev")||document.querySelector(".ri.next");if(nx&&RL.last!==next?.km){RL.last=next?.km;const r=nx.getBoundingClientRect();const two=getComputedStyle($("#t-carrera")).gridTemplateColumns.split(" ").length>1;nx.style.scrollMarginTop=(two?60:$(".inst").offsetHeight+60)+"px";if(r.top<(two?0:$(".inst").getBoundingClientRect().bottom)||r.top>innerHeight*0.6)nx.scrollIntoView({block:"start",behavior:"smooth"})}
   // alertas de peligro
