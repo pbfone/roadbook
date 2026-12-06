@@ -156,7 +156,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
 .pbtn .cal{background:var(--hi);color:#1b1810;border-color:var(--hi);font-weight:700}
 @media (orientation:landscape){.pilot{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}.pilot>*{grid-column:1;align-self:center}.pilot>#pNext{grid-row:1}.pilot>.ptop{grid-row:2}.pilot>.pdanger{grid-row:3}.pilot>.pbtn{grid-row:5;align-self:end}.pilot>#pRose{grid-column:2;grid-row:1/5;align-self:stretch}.pilot>.pcap{grid-column:2;grid-row:5}.pilot{gap:6px}.pspd strong{font-size:clamp(40px,18vh,90px)}.pcap strong{font-size:clamp(28px,13vh,64px)}.pcap span{font-size:clamp(20px,9vh,44px)}.pdanger{font-size:clamp(26px,10vh,54px);padding:4px}.prem{font-size:clamp(22px,8vh,40px)}.pbtn button{padding:8px 2px;flex:1 1 0;font-size:12px}.plim{width:60px;height:60px;border-width:6px;font-size:28px}.pilot .pcap{display:flex;gap:10px;justify-content:center;align-items:baseline}.pilot .pcap strong{font-size:clamp(22px,8vh,40px)}.pilot .pcap span{font-size:clamp(18px,7vh,32px)}.ptxt{font-size:15px}}
 .picklist{flex:1;min-height:0;overflow:auto;display:grid;gap:6px;align-content:start;background:var(--bg);border-radius:6px;padding:6px}
-.pk{display:grid;gap:3px;text-align:left;padding:6px;border:2px solid var(--line);border-radius:6px;background:var(--panel);font-weight:400}.pk.cur{border:4px solid var(--fg)}.pk b{font:700 20px var(--display)}.pk .vig{cursor:pointer}
+.pk{display:grid;gap:3px;text-align:left;padding:6px;border:2px solid var(--line);border-radius:6px;background:var(--panel);font-weight:400}.pk.cur{border:4px solid var(--fg)}.pkb{padding:14px 8px;border:2px solid var(--cap);border-radius:6px;background:var(--panel);color:var(--cap);text-align:left}.pkb b{font:700 20px var(--display)}.pk b{font:700 20px var(--display)}.pk .vig{cursor:pointer}
 .gz{display:inline-block;background:var(--hi);color:#1b1810;border-radius:4px;padding:1px 8px;font:600 16px var(--display);margin:1px 2px;vertical-align:middle}.gz b{font-weight:800}
 .ri.next .gz{font-size:21px;padding:2px 10px}.ri.next .foot .chip{font-size:18px}.ptxt .gz{font-size:19px}
 #hideView{position:fixed;inset:0;z-index:100;background:#000;color:#ddd;display:grid;place-content:center;justify-items:center;gap:6px;user-select:none;-webkit-user-select:none;touch-action:none}#hvClock{font:300 clamp(64px,18vw,160px)/1 system-ui,sans-serif}#hvDate{font:400 18px system-ui,sans-serif;color:#999}
@@ -261,6 +261,8 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
       <div class="row" id="tripSetRow" hidden><input id="tripVal" inputmode="decimal" placeholder="km" style="max-width:140px"><button id="tripOk" class="primary">Aplicar</button></div>
       <p class="hint" id="navMode">Flecha al siguiente punto con coordenadas</p>
       <p class="hint">CAP al punto <b id="nBrg">—</b> · fuera de línea <b id="nXte">—</b> · GPS <b id="nAcc">—</b></p>
+      <p class="hint">Factor del trip <b id="facV">1.000</b> · recorrido grabado <b id="trkV">0</b> puntos · datos protegidos <b id="persV">—</b></p>
+      <div class="row"><button id="facReset">Factor a 1.000</button></div>
     </details>
     <p class="msg" id="raceMsg"></p>
   </aside>
@@ -335,7 +337,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
     <div class="stats" id="tStats"></div>
     <svg class="map" id="map" viewBox="0 0 600 420" role="img" aria-label="Track estimado de la etapa"></svg>
     <p class="hint">Estima con km y CAP, corregida entre puntos conocidos. Ajuste mayor de ±20% o ±25° en un tramo = revisa viñetas. Es guía, no trazado exacto.</p>
-    <div class="row"><button id="dl" class="primary">Descargar GPX</button></div>
+    <div class="row"><button id="dl" class="primary">Descargar GPX</button><button id="dlReal">Descargar recorrido real</button></div>
     <p class="hint">Para Lowrance (SD → Archivos → Importar) o TwoNav (abrir el GPX). Lleva track, puntos, CP, peligros !!/!!! y la proyección activa.</p>
     <p class="msg" id="exMsg"></p>
   </section>
@@ -566,6 +568,19 @@ function drawTrack(){
 
 /* ---------- GPS y trip ---------- */
 const G={on:false,watch:null,pos:null,acc:null,spd:null,last:null,course:null,compass:null,tripPos:null,tLast:null,wake:null,alerted:{},lastBeep:0};
+G.raw=0;
+let FAC=num(ls.get("rbgps-fac"))||1,CAL=null,BACK=null,TRK=[],trkDirty=false,LASTCAL=ls.get("rbgps-cal-"+S.id);
+idb.get("trk-"+S.id).then(a=>{if(Array.isArray(a)&&!TRK.length)TRK=a});
+setInterval(()=>{if(trkDirty){idb.put("trk-"+S.id,TRK);trkDirty=false}},30000);
+function trkAdd(c,t){const l=TRK[TRK.length-1];if(!l||hav({lat:l[0],lon:l[1]},c)>=15){TRK.push([+c.lat.toFixed(6),+c.lon.toFixed(6),Math.round(t/1000)]);trkDirty=true}}
+function facShow(){const f=$("#facV");if(f){f.textContent=FAC.toFixed(3);$("#trkV").textContent=TRK.length}}
+function calibrate(n,seq){
+  let msg=`Trip calibrado a ${n.km.toFixed(2)} (viñeta ${n.n??""}).`;
+  if(seq&&CAL&&n.km-CAL.km>=2&&G.raw-CAL.raw>0.5){const f=(n.km-CAL.km)/(G.raw-CAL.raw);
+    if(f>0.85&&f<1.2){FAC=+((FAC+f)/2).toFixed(4);ls.set("rbgps-fac",FAC);msg+=` Factor del trip ajustado a ${FAC.toFixed(3)}.`}}
+  CAL={km:n.km,raw:G.raw};
+  if(G.pos){LASTCAL={lat:G.pos.lat,lon:G.pos.lon,km:n.km,n:n.n??null};ls.set("rbgps-cal-"+S.id,LASTCAL)}
+  BACK=null;G.tripPos=G.pos;setTrip(n.km);say("#raceMsg",msg,"o")}
 let TRIP=num((ls.get("rbgps-trip-"+S.id)||{}).v)??0;
 let tripDirty=false;setInterval(()=>{if(tripDirty){ls.set("rbgps-trip-"+S.id,{v:TRIP});tripDirty=false}},2000);
 const setTrip=v=>{TRIP=Math.max(0,v);tripDirty=true;raceRender()};
@@ -596,7 +611,7 @@ function gpsFix(pos){
   let sp=pos.coords.speed;sp=(typeof sp==="number"&&!isNaN(sp))?sp:null;
   if(acc<=30){
     if(G.tripPos){const d=hav(G.tripPos,c);
-      if(d>=4&&d<600){TRIP+=d/1000;tripDirty=true;if(sp===null&&G.tLast&&t>G.tLast)sp=d/((t-G.tLast)/1000);G.tripPos=c;G.tLast=t}
+      if(d>=4&&d<600){TRIP+=d/1000*FAC;G.raw+=d/1000;trkAdd(c,t);tripDirty=true;if(sp===null&&G.tLast&&t>G.tLast)sp=d/((t-G.tLast)/1000);G.tripPos=c;G.tLast=t}
       else if(d>=600){G.tripPos=c;G.tLast=t}}
     else{G.tripPos=c;G.tLast=t}
   }
@@ -605,13 +620,13 @@ function gpsFix(pos){
   G.pos=c;G.acc=acc;G.spd=sp;
   $("#gpsDot").className="dot "+(acc<=30?"on":"bad");$("#gpsTxt").textContent=`GPS ±${Math.round(acc)} m`;
   if(PROJ)projAdvance();
+  if(BACK&&hav(c,BACK)<=(num(S.arrR)||50)){const k=BACK.km,nn=BACK.n;BACK=null;CAL={km:k,raw:G.raw};TRIP=k;tripDirty=true;G.alerted={};RL.last=null;beep(2,900);say("#raceMsg",`De vuelta en la viñeta ${nn??""}: trip puesto en ${k.toFixed(2)}.`,"o")}
   raceRender();
 }
 document.querySelectorAll("[data-adj]").forEach(b=>b.onclick=()=>setTrip(TRIP+num(b.dataset.adj)));
-$("#calBtn").onclick=()=>{const nx=notesSorted().find(n=>n.km>TRIP+0.001);if(!nx)return;setTrip(nx.km);
-  $("#raceMsg").className="msg o";$("#raceMsg").textContent=`Trip calibrado a ${nx.km.toFixed(2)} (viñeta ${nx.n??""}).`};
+$("#calBtn").onclick=()=>{const nx=notesSorted().find(n=>n.km>TRIP+0.001);if(!nx)return;calibrate(nx,true)};
 $("#tripSet").onclick=()=>{$("#tripSetRow").hidden=!$("#tripSetRow").hidden;$("#tripVal").value=TRIP.toFixed(2);$("#tripVal").focus()};
-$("#tripOk").onclick=()=>{const v=num($("#tripVal").value);if(v!==null){setTrip(v);$("#tripSetRow").hidden=true}};
+$("#tripOk").onclick=()=>{const v=num($("#tripVal").value);if(v!==null){CAL=null;setTrip(v);$("#tripSetRow").hidden=true}};
 
 /* ---------- Proyección (dunas / fuera de pista) ---------- */
 let PROJ=null;
@@ -695,10 +710,11 @@ function raceRender(){
   let legCap=null,legK="";notes.forEach(n=>{if(n.km<=TRIP+0.005&&n.cap!==null){legCap=n.cap;legK=n.capk||""}});
   const capMode=!!PROJ||legK==="c"||(prev&&/DN|dunas|OP|fuera de pista/i.test(prev.text||""));
   $("#t-carrera").classList.toggle("capmode",capMode);
-  navRender(legCap,capMode);
+  navRender(legCap,capMode);facShow();
   pilotRender({next,lim,legCap,capMode});
 }
 function navTarget(){
+  if(BACK)return{name:"↩ Nº "+(BACK.n??"")+" · km "+BACK.km.toFixed(2),c:BACK,mode:"Vuelta a la última viñeta calibrada"};
   if(PROJ){const t=PROJ.pts[PROJ.i];return t?{name:t.name,c:t,from:PROJ.pts[PROJ.i-1],mode:`Proyección · ${PROJ.i} de ${PROJ.pts.length-1}`+(PROJ.until?` hasta ${PROJ.until}`:"")}:null}
   const notes=notesSorted(),A=anchorsResolved(notes);
   let est=null;if(A.some(a=>a.km===null)){if(!EST)EST=estimate();est=EST&&EST.est}
@@ -820,8 +836,9 @@ function gpx(){
   if(PROJ){PROJ.pts.forEach(p=>o+=`<wpt lat="${c(p.lat)}" lon="${c(p.lon)}"><name>${xe(p.name)}</name><desc>proyección km ${p.km.toFixed(2)}</desc><sym>Waypoint</sym></wpt>\n`);
     o+=`<rte><name>Proyeccion</name>\n`;PROJ.pts.forEach(p=>o+=`<rtept lat="${c(p.lat)}" lon="${c(p.lon)}"><name>${xe(p.name)}</name></rtept>\n`);o+=`</rte>\n`}
   o+=`<trk><name>${xe(nm.slice(0,14))} est</name><trkseg>\n`;EST.track.forEach(p=>o+=`<trkpt lat="${c(p.lat)}" lon="${c(p.lon)}"></trkpt>\n`);
-  return o+`</trkseg></trk>\n</gpx>\n`;
+  return o+`</trkseg></trk>\n`+realTrk()+`</gpx>\n`;
 }
+function realTrk(){if(TRK.length<2)return"";let o=`<trk><name>Recorrido real</name><trkseg>\n`;TRK.forEach(p=>o+=`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(p[2]*1000).toISOString()}</time></trkpt>\n`);return o+`</trkseg></trk>\n`}
 $("#dl").onclick=async()=>{const g=gpx();if(!g){say("#exMsg",EST&&EST.error||"Faltan datos.","e");return}
   try{await saveFile(slug(S.stage)+".gpx",new Blob([g],{type:"application/gpx+xml"}));say("#exMsg","GPX guardado.","o")}
   catch(e){if(e&&e.code==="declined")return;
@@ -844,8 +861,11 @@ setInterval(()=>{if(HID)hvTick()},10000);
 function openPick(again){const notes=notesSorted();let ci=0;notes.forEach((n,i)=>{if(n.km<=TRIP+0.005)ci=i});
   $("#pickList").innerHTML=notes.map((n,i)=>`<button class="pk${i===ci?" cur":""}" data-km="${n.km}"><b>Nº ${esc(n.n??"–")} · km ${n.km.toFixed(2)}${n.cap!==null?" · CAP "+n.cap+"°":""}${n.danger?" · "+"!".repeat(n.danger):""}${n.cp?" · CP":""}</b>${vigHTML(n,false)}${n.text?`<span>${esc(n.text)}</span>`:""}</button>`).join("")||`<p class="hint">Sin viñetas.</p>`;
   $("#pickView").hidden=false;const c=document.querySelector(".pk.cur");if(c)c.scrollIntoView({block:"center"});
-  document.querySelectorAll(".pk").forEach(b=>b.onclick=()=>{const k=num(b.dataset.km);G.tripPos=G.pos;G.alerted={};if(PROJ){PROJ=null;$("#projOff").hidden=true}
-    $("#pickView").hidden=true;RL.last=null;setTrip(k);say("#raceMsg",`Trip puesto en ${k.toFixed(2)}.`,"o")});
+  if(LASTCAL||BACK){const d=LASTCAL&&G.pos?hav(G.pos,LASTCAL):null;
+    $("#pickList").insertAdjacentHTML("afterbegin",`<button class="pkb" id="backBtn"><b>${BACK?"✕ Cancelar la vuelta guiada":"↩ Guíame de vuelta a la última viñeta calibrada · Nº "+esc(LASTCAL.n??"–")+" · km "+LASTCAL.km.toFixed(2)+(d===null?"":" · a "+(d<1000?Math.round(d)+" m":(d/1000).toFixed(1)+" km"))}</b></button>`);
+    $("#backBtn").onclick=()=>{if(BACK)BACK=null;else{BACK={...LASTCAL};if(PROJ){PROJ=null;$("#projOff").hidden=true}}$("#pickView").hidden=true;raceRender()}}
+  document.querySelectorAll(".pk").forEach(b=>b.onclick=()=>{const k=num(b.dataset.km),n=notes.find(x=>x.km===k);G.alerted={};if(PROJ){PROJ=null;$("#projOff").hidden=true}
+    $("#pickView").hidden=true;RL.last=null;CAL=null;calibrate(n,false)});
   if(!again)setTimeout(()=>{if(!$("#pickView").hidden)openPick(true)},600)}
 $("#pickBtn").onclick=()=>openPick();$("#pPick").onclick=()=>openPick();$("#pickClose").onclick=()=>{$("#pickView").hidden=true};
 
@@ -862,7 +882,7 @@ function pilotRender(c){
   $("#pGps").hidden=G.on;$("#pProj").textContent=PROJ?"Quitar proy.":"Proyectar";
   const moving=G.spd!==null?G.spd>1.2:G.course!==null;
   let hd=null;if(moving&&G.course!==null)hd=G.course;else if(G.compass!==null)hd=G.compass;else if(G.course!==null)hd=G.course;
-  let b=null,lab="—";const t=PROJ?navTarget():null;
+  let b=null,lab="—";const t=(PROJ||BACK)?navTarget():null;
   if(t&&G.pos){b=brg(G.pos,t.c);const d=hav(G.pos,t.c);lab=t.name+" · "+(d<1000?Math.round(d)+" m":(d/1000).toFixed(1)+" km")}
   else if(legCap!==null&&legCap!==undefined){b=legCap;lab="CAP "+legCap+"°"}
   $("#pCap").textContent=lab;const rel=$("#pRel");
@@ -883,8 +903,8 @@ $("#pExit").onclick=()=>{try{if(document.fullscreenElement)document.exitFullscre
 $("#roleCopi").onclick=()=>setRole("copi");$("#rolePilot").onclick=()=>setRole("pilot",true);$("#toPilot").onclick=()=>setRole("pilot",true);$("#roleBtn").onclick=()=>setRole("pilot",true);
 
 /* ---------- Etapas: importar y cambiar ---------- */
-function switchTo(st,imgs,persist){S=st;if(!S.id)S.id=newId();IMGS={...imgs,legend:SEEDIMG.legend};save();if(persist)idb.put(S.id,imgsToStore());
-  TRIP=num((ls.get("rbgps-trip-"+S.id)||{}).v)??0;PROJ=null;$("#projOff").hidden=true;fillFields();sortNotes();renderNotes();renderAnchors();renderStages();onData()}
+function switchTo(st,imgs,persist){if(trkDirty){idb.put("trk-"+S.id,TRK);trkDirty=false}S=st;TRK=[];CAL=null;BACK=null;if(!S.id)S.id=newId();IMGS={...imgs,legend:SEEDIMG.legend};save();if(persist)idb.put(S.id,imgsToStore());
+  TRIP=num((ls.get("rbgps-trip-"+S.id)||{}).v)??0;PROJ=null;LASTCAL=ls.get("rbgps-cal-"+S.id);idb.get("trk-"+S.id).then(x=>{if(Array.isArray(x)&&!TRK.length)TRK=x});$("#projOff").hidden=true;fillFields();sortNotes();renderNotes();renderAnchors();renderStages();onData()}
 function renderStages(){const sel=$("#stageSel"),ids=[];
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^rbgps-(?!last$|trip-)/.test(k))ids.push(k.slice(6))}}catch(e){}
   if(SEEDID&&!ids.includes(SEEDID))ids.push(SEEDID);if(!ids.includes(S.id))ids.push(S.id);
@@ -912,6 +932,11 @@ if(S.id!==SEEDID)idb.get(S.id).then(m=>{if(m){IMGS={...m,legend:SEEDIMG.legend};
 fillFields();sortNotes();renderNotes();renderAnchors();renderStages();raceRender();
 {const r=ls.get("rbgps-role");if(r)setRole(r);else if(!HAS)$("#roleView").hidden=false}
 pullStages(false);
+$("#facReset").onclick=()=>{FAC=1;ls.set("rbgps-fac",1);CAL=null;facShow()};
+$("#dlReal").onclick=async()=>{if(TRK.length<2){say("#exMsg","Todavía no hay recorrido grabado.","e");return}
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Roadbook GPS" xmlns="http://www.topografix.com/GPX/1/1">\n`+realTrk()+`</gpx>\n`;
+  try{await saveFile(slug(S.stage)+"-real.gpx",new Blob([g],{type:"application/gpx+xml"}));say("#exMsg","Recorrido guardado.","o")}catch(e){if(!(e&&e.code==="declined"))say("#exMsg","No se pudo guardar.","e")}};
+(async()=>{let ok=null;try{if(navigator.storage&&navigator.storage.persist)ok=await navigator.storage.persisted()||await navigator.storage.persist()}catch(e){}$("#persV").textContent=ok===null?"—":ok?"sí":"no"})();
 if(!HAS&&(location.protocol==="https:"||location.hostname==="localhost")&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script>
 </body></html>
