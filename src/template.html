@@ -139,7 +139,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
 .pspd strong{font:700 clamp(54px,17vw,120px)/0.9 var(--display);font-variant-numeric:tabular-nums}
 .pspd span{font-size:16px;color:var(--muted)}
 .plim{width:84px;height:84px;border-radius:50%;border:8px solid var(--warn);display:grid;place-items:center;font:700 38px var(--display);background:#fff;color:#111;flex:none}
-.ptrip{display:grid;text-align:right;flex:none;color:var(--muted);font-size:13px}.ptrip b{font:700 26px var(--display);color:var(--fg);font-variant-numeric:tabular-nums}
+.ptrip{display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;text-align:right;flex:none;color:var(--muted);font-size:13px}.ptrip b{font:700 26px var(--display);color:var(--fg);font-variant-numeric:tabular-nums}
 .pilot.over{background:var(--warn);color:#fff}
 .pilot.over .pspd span,.pilot.over .ptrip,.pilot.over .ptrip b,.pilot.over .pcap span{color:#fff}
 .pdanger{background:var(--warn);color:#fff;font:800 clamp(34px,11vw,64px)/1.1 var(--display);text-align:center;border-radius:8px;padding:8px}
@@ -340,7 +340,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <div class="ptop">
     <div class="pspd"><strong id="pSpd">—</strong><span>km/h</span></div>
     <div class="plim" id="pLim" hidden></div>
-    <div class="ptrip"><span>trip</span><b id="pTrip">0.00</b></div>
+    <div class="ptrip"><span>total km</span><b id="pTrip">0.00</b><span>quedan km</span><b id="pLeft">—</b></div>
   </div>
   <div class="pdanger" id="pDanger" hidden></div>
   <div class="pnext" id="pNext"></div>
@@ -839,7 +839,7 @@ function setRole(r,fs){ls.set("rbgps-role",r);$("#roleView").hidden=true;const p
 function pilotRender(c){
   if($("#pilot").hidden)return;
   const {next,lim,legCap,capMode}=c;
-  $("#pSpd").textContent=G.spd===null?"—":Math.round(G.spd*3.6);$("#pTrip").textContent=TRIP.toFixed(2);
+  $("#pSpd").textContent=G.spd===null?"—":Math.round(G.spd*3.6);$("#pTrip").textContent=TRIP.toFixed(2);{const all=notesSorted();$("#pLeft").textContent=all.length?Math.max(0,all[all.length-1].km-TRIP).toFixed(2):"—"}
   $("#pLim").hidden=!lim;if(lim)$("#pLim").textContent=lim;
   $("#pilot").classList.toggle("over",!!(lim&&G.spd!==null&&G.spd*3.6>lim+1));
   $("#pGps").hidden=G.on;
