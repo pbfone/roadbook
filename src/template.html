@@ -835,9 +835,9 @@ var HID=false,hvT=null;
 function hvTick(){const d=new Date();$("#hvClock").textContent=d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});$("#hvDate").textContent=d.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"})}
 function hideApp(){HID=true;hvTick();$("#hideView").hidden=false;try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
 $("#hideBtn").onclick=hideApp;$("#pHide").onclick=hideApp;
-{const hv=$("#hideView"),off=()=>{clearTimeout(hvT);hvT=null};
- hv.addEventListener("pointerdown",()=>{off();hvT=setTimeout(()=>{HID=false;hv.hidden=true;raceRender()},1000)});
- ["pointerup","pointercancel","pointerleave"].forEach(ev=>hv.addEventListener(ev,off));hv.addEventListener("contextmenu",e=>e.preventDefault())}
+{const hv=$("#hideView");let last=0;
+ hv.addEventListener("pointerdown",e=>{const t=Date.now();if(t-last<450){HID=false;hv.hidden=true;last=0;raceRender()}else last=t});
+ hv.addEventListener("contextmenu",e=>e.preventDefault())}
 setInterval(()=>{if(HID)hvTick()},10000);
 
 /* ---------- Elegir viñeta (me he perdido) ---------- */
