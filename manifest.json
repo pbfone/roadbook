@@ -1,0 +1,1 @@
+{"name": "Roadbook GPS", "short_name": "Roadbook", "start_url": "./", "display": "standalone", "background_color": "#f3efe6", "theme_color": "#231f19", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}

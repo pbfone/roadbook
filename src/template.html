@@ -1,0 +1,864 @@
+<title>Roadbook GPS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link id="fontlink" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style id="css">
+/* Layout: app de copiloto. Pestañas: Carrera (trip, viñetas, flecha) · Roadbook (fotos y viñetas) · Puntos (coordenadas) · Track (estima y GPX) */
+:root{
+  --bg:#f3efe6; --panel:#fffdf8; --fg:#231f19; --muted:#6f6656; --line:#d9d0bf;
+  --cap:#1f6fd1; --warn:#c8261c; --hi:#f5d90a; --ok:#2f7d4a; --sand:#d9a441;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17150f; --panel:#221f18; --fg:#efe9dc; --muted:#a69d8a; --line:#3a3428;
+  --cap:#5aa2ff; --warn:#ff5a4e; --hi:#e8cc1a; --ok:#5cc282; --sand:#e0b25a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17150f; --panel:#221f18; --fg:#efe9dc; --muted:#a69d8a; --line:#3a3428;
+  --cap:#5aa2ff; --warn:#ff5a4e; --hi:#e8cc1a; --ok:#5cc282; --sand:#e0b25a; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);
+  padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:10px 40px}
+main{max-width:1100px;margin:0 auto;display:grid;gap:12px}
+.tabs{display:flex;gap:6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:6px;flex-wrap:wrap;align-items:center}
+.tabs button{flex:1;min-width:0;font:700 18px var(--display);text-transform:uppercase;letter-spacing:.05em}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.stagename{font-size:12px;color:var(--muted);width:100%;text-align:center}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;display:grid;gap:10px;min-width:0}
+h2{font:600 18px/1.1 var(--display);text-transform:uppercase;letter-spacing:.06em;margin:0}
+label{font-size:13px;color:var(--muted);display:grid;gap:4px;min-width:0}
+input,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 9px;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+input:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--cap);outline-offset:1px}
+button{font:600 15px var(--body);border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:9px 12px;cursor:pointer}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button.go{background:var(--ok);color:#fff;border-color:var(--ok)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.wide{grid-column:1/-1}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.msg{font-size:14px;margin:0}.msg.e{color:var(--warn)}.msg.o{color:var(--ok)}
+.ok{font-size:13px;color:var(--ok)} .bad{font-size:13px;color:var(--warn)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px;border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+td{padding:2px 4px;border-bottom:1px solid var(--line)}
+td input{padding:5px 6px;border-color:transparent;background:transparent}
+td input:focus{border-color:var(--line);background:var(--bg)}
+td.km input{font:600 16px var(--display);width:74px}
+td.cap input{font:700 16px var(--display);color:var(--cap);width:54px}
+td.s input{width:44px}
+td.n input{width:44px;color:var(--muted)}
+td.t input{min-width:180px}
+.x{border:0;background:none;color:var(--muted);padding:4px 8px;font-size:18px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:4px;border:2px solid var(--line)}
+.thumb.done{border-color:var(--ok)} .thumb.err{border-color:var(--warn)} .thumb.busy{border-color:var(--hi)}
+/* Carrera */
+.race{display:grid;gap:12px}
+@media (min-width:900px){.race{grid-template-columns:1.1fr 1fr;align-items:start}}
+.tripbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.trip{display:grid;flex:1;min-width:150px}
+.trip span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.trip strong{font:700 64px/0.95 var(--display);font-variant-numeric:tabular-nums}
+.gps{display:grid;font-size:13px;color:var(--muted);text-align:right}
+.gps b{font:700 26px var(--display);color:var(--fg)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:5px;vertical-align:middle}
+.dot.on{background:var(--ok)} .dot.bad{background:var(--warn)}
+.adj{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.adj button{font:700 17px var(--display);padding:10px 4px}
+.banner{background:var(--warn);color:#fff;border-radius:6px;padding:10px 12px;font:700 26px var(--display);text-align:center}
+.zone{background:var(--hi);color:#1b1810;border-radius:6px;padding:6px 12px;font:700 20px var(--display);text-align:center}
+.card{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:10px 12px;display:grid;gap:6px;min-width:0}
+.card.next{border:3px solid var(--fg)}
+.card.alert{border-color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 35%,transparent)}
+.card .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card .lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.card .num{font:600 15px var(--display);color:var(--muted)}
+.card .km{font:700 30px var(--display);font-variant-numeric:tabular-nums}
+.card .left{margin-left:auto;font:700 44px/1 var(--display);font-variant-numeric:tabular-nums}
+.card.small .left{font-size:24px}.card.small .km{font-size:22px}
+.card .capbig{font:700 40px/1 var(--display);color:var(--cap)}
+.card.small .capbig{font-size:26px}
+.card .dg{font:800 34px/1 var(--display);color:var(--warn);letter-spacing:-.04em}
+.card.small .dg{font-size:22px}
+.card .txt{font-size:16px;overflow-wrap:anywhere}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:700 14px var(--display);padding:2px 8px;border-radius:12px;border:1px solid var(--line)}
+.chip.cp{background:var(--hi);color:#1b1810;border-color:var(--hi)}
+.chip.dz{border:2px solid var(--warn);color:var(--warn)}
+.chip.fz{border:2px solid var(--ok);color:var(--ok)}
+.chip.wp{border:2px solid var(--cap);color:var(--cap)}
+.card .gl{font-size:13px;color:var(--muted)}
+.vig{position:relative;overflow:hidden;width:100%;aspect-ratio:var(--ar);border-radius:4px;background:#fff;cursor:zoom-in;max-width:100%}
+.vig.sm{width:70%}
+.vig img{position:absolute;max-width:none;height:auto;display:block}
+.card .capbig small{font-size:.5em;margin-left:2px}
+.navbox{display:grid;gap:8px}
+.navhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.navhead strong{font:700 24px var(--display)}
+#rose{width:100%;max-width:300px;margin:0 auto;display:block}
+.navdist{font:700 48px/1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
+.navgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-variant-numeric:tabular-nums}
+.navgrid div{display:grid;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+.navgrid span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.navgrid strong{font:700 21px/1.1 var(--display)}
+@media (max-width:599px){
+  .tabs button{font-size:14px;padding:7px 2px}.stagename{display:none}
+  .inst{padding:6px;gap:6px;top:calc(env(safe-area-inset-top,0px) + 44px);max-height:none;overflow:visible}
+  .tripbox{padding:4px 10px}.tripv strong{font-size:46px}.tripbox .gps b{font-size:22px}
+  .adj{gap:4px}.adj button{font-size:17px;padding:8px 0}
+  .inst .ctl:nth-of-type(1) button{padding:8px 4px;font-size:14px}
+  .inst .navc{display:none}
+  .race2.capmode .inst .navc{display:grid;grid-template-columns:1fr;justify-items:center;text-align:center}
+  .race2.capmode .inst .navc #rose{width:min(68vw,250px)}
+  .race2.capmode .navt{justify-items:center}.race2.capmode .navdist{font-size:42px}.race2.capmode .navrel{font-size:28px}
+  .inst .ctl:last-of-type{display:none}.race2.capmode .inst .ctl:last-of-type{display:flex}
+  .ri .rem{font-size:22px}.ri.next .rem{font-size:34px}
+  .roll .ri.after:nth-child(n+5){display:none}
+}
+.race2.capmode .navc #rose{width:170px}.race2.capmode .navc{grid-template-columns:170px 1fr}
+.capbadge{display:none}.race2.capmode .capbadge{display:block;background:var(--cap);color:#fff;font:700 15px var(--display);text-align:center;border-radius:4px;padding:3px;letter-spacing:.06em}
+@media (orientation:portrait) and (min-width:600px),(max-width:899px) and (min-width:600px){.inst .navc{grid-template-columns:80px 1fr}.inst .navc #rose{width:80px}.navdist{font-size:30px}.inst .ctl button{padding:9px 6px}.adj button{padding:10px 2px;font-size:20px}}
+@media (max-width:420px){.navgrid{grid-template-columns:repeat(2,1fr)}.trip strong{font-size:54px}}
+svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:4px}
+.stats{display:flex;gap:16px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.stat{display:grid}.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.stat strong{font:700 20px var(--display)} .stat.w strong{color:var(--warn)}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.85);display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));gap:8px}
+.modal img{flex:1;min-height:0;object-fit:contain;width:100%;background:#fff;border-radius:4px}
+.offline{font-size:13px;color:var(--ok);margin:0;text-align:center}
+/* Modo piloto */
+.pilot{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:grid;gap:8px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;
+  padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pspd{display:flex;align-items:baseline;gap:6px}
+.pspd strong{font:700 clamp(54px,17vw,120px)/0.9 var(--display);font-variant-numeric:tabular-nums}
+.pspd span{font-size:16px;color:var(--muted)}
+.plim{width:84px;height:84px;border-radius:50%;border:8px solid var(--warn);display:grid;place-items:center;font:700 38px var(--display);background:#fff;color:#111;flex:none}
+.ptrip{display:grid;text-align:right;flex:none;color:var(--muted);font-size:13px}.ptrip b{font:700 26px var(--display);color:var(--fg);font-variant-numeric:tabular-nums}
+.pilot.over{background:var(--warn);color:#fff}
+.pilot.over .pspd span,.pilot.over .ptrip,.pilot.over .ptrip b,.pilot.over .pcap span{color:#fff}
+.pdanger{background:var(--warn);color:#fff;font:800 clamp(34px,11vw,64px)/1.1 var(--display);text-align:center;border-radius:8px;padding:8px}
+.pdanger.z{background:var(--hi);color:#1b1810}
+#pRose{width:100%;height:100%;min-height:0}
+.pcap{display:grid;justify-items:center;gap:4px}
+.pcap strong{font:700 clamp(36px,11vw,72px)/1 var(--display)}
+.pcap span{font:700 clamp(24px,8vw,54px)/1 var(--display);color:var(--cap);text-align:center}
+.pcap span.bad{color:var(--warn)}.pcap span.ok{color:var(--ok)}
+.pnext{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.pnext .vig{border:2px solid var(--line);cursor:default}
+.prem{font:700 clamp(30px,9vw,48px)/1 var(--display);font-variant-numeric:tabular-nums}
+.pbtn{display:flex;gap:6px}.pbtn button{flex:1;padding:12px 6px;min-width:0}
+.pbtn .cal{background:var(--hi);color:#1b1810;border-color:var(--hi);font-weight:700}
+@media (orientation:landscape){.pilot{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}.pilot>*{grid-column:2;align-self:center}.pilot>#pRose{grid-column:1;grid-row:1/6;align-self:stretch}.pilot>.pbtn{align-self:end}.pilot{gap:6px}.pspd strong{font-size:clamp(40px,18vh,90px)}.pcap strong{font-size:clamp(28px,13vh,64px)}.pcap span{font-size:clamp(20px,9vh,44px)}.pdanger{font-size:clamp(26px,10vh,54px);padding:4px}.prem{font-size:clamp(22px,8vh,40px)}.pbtn button{padding:8px 6px}.plim{width:60px;height:60px;border-width:6px;font-size:28px}}
+.rolebtn{font:700 30px var(--display);padding:22px;display:grid;gap:4px}.rolebtn small{font:400 14px var(--body);color:var(--muted)}
+/* Carrera v2 */
+.race2{display:grid;gap:10px;grid-template-columns:1fr}
+@media (min-width:600px) and (orientation:landscape){.race2{grid-template-columns:minmax(280px,36%) 1fr;align-items:start}.inst{position:sticky;top:calc(env(safe-area-inset-top,0px) + 56px)}}
+.inst{min-width:0;display:grid;gap:8px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 50px);z-index:4;max-height:calc(100vh - 60px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}
+.tripbox{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;background:#111;color:#fff;border-radius:6px;padding:6px 12px}
+.tripv{display:flex;align-items:baseline;gap:6px}
+.tripv strong{font:700 clamp(52px,9vw,76px)/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tripv span{font:600 18px var(--display);color:#bbb}
+.tripbox .gps{color:#bbb}.tripbox .gps b{color:#fff;font-size:30px}
+.adj{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.adj button{font:700 24px var(--display);padding:14px 2px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap}.ctl button{flex:1;min-width:0;font-size:16px;padding:12px 8px}
+.ctl .cal{background:var(--hi);color:#1b1810;border-color:var(--hi);font-weight:700}
+.navc{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
+.navc #rose{width:110px;max-width:none}
+.navt{display:grid;gap:2px;min-width:0}.navt strong{font:700 20px var(--display)}
+.navdist{font:700 40px/1 var(--display);text-align:left;font-variant-numeric:tabular-nums}
+.navrel{font:700 22px var(--display);color:var(--cap)}
+.navsub{font-size:13px;color:var(--muted)}
+.more summary{cursor:pointer;color:var(--muted);font-size:14px}
+.roll{display:grid;gap:8px;min-width:0}
+.ri{position:relative;border:2px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.ri.prev{opacity:.55}
+.ri.next{border:4px solid var(--fg)}
+.ri.next.alert{border-color:var(--warn);box-shadow:0 0 0 4px color-mix(in srgb,var(--warn) 40%,transparent)}
+.ri .vig,.ri .vig.sm{width:100%;border-radius:0}
+.ri .tag{position:absolute;top:6px;right:6px;display:flex;gap:6px;align-items:center;z-index:2}
+.ri .rem{background:#111;color:#fff;font:700 30px/1 var(--display);padding:6px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
+.ri.next .rem{font-size:46px;background:var(--fg);color:var(--bg)}
+.ri .lab{position:absolute;top:6px;left:6px;z-index:2;background:rgba(17,17,17,.75);color:#fff;font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:4px}
+.ri .foot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:4px 8px;font-size:13px;color:var(--muted)}
+.ri .plain{display:grid;gap:4px;padding:40px 12px 10px}
+.ri .plain .capbig{font:700 44px/1 var(--display);color:var(--cap)}
+.ri .plain .dg{font:800 34px/1 var(--display);color:var(--warn)}
+.ri .plain .km{font:700 28px var(--display)}
+@media (orientation:landscape) and (max-height:520px){
+  .tabs{padding-block:2px}.tabs button{font-size:13px;padding:5px 2px}.stagename,.offline{display:none}
+  .race2{grid-template-columns:minmax(230px,34%) 1fr}
+  .inst{padding:6px;gap:5px;top:calc(env(safe-area-inset-top,0px) + 34px);max-height:calc(100vh - 40px)}
+  .tripbox{padding:2px 8px;min-width:0}.inst{overflow-x:hidden}.tripv strong{font-size:40px}.tripbox .gps b{font-size:20px}
+  .adj{gap:4px}.adj button{font-size:16px;padding:6px 0}
+  .inst .ctl button{padding:6px 4px;font-size:13px}
+  .inst .navc,.race2.capmode .navc{grid-template-columns:64px 1fr;gap:6px}.inst .navc #rose,.race2.capmode .navc #rose{width:64px}
+  .navt strong{font-size:15px}.navdist{font-size:24px}.navrel{font-size:17px}.navsub,.capbadge{display:none!important}
+  .ri .rem{font-size:20px}.ri.next .rem{font-size:30px}
+}
+</style>
+
+<main id="app">
+<div class="tabs" role="tablist">
+  <button role="tab" data-tab="carrera" aria-selected="true">Carrera</button>
+  <button role="tab" data-tab="roadbook" aria-selected="false">Roadbook</button>
+  <button role="tab" data-tab="puntos" aria-selected="false">Puntos</button>
+  <button role="tab" data-tab="track" aria-selected="false">Track</button>
+  <button id="legendBtn" aria-label="Leyenda de símbolos" style="flex:0 0 auto">?</button>
+  <div class="stagename" id="stageName"></div>
+</div>
+<p class="offline" id="offline" hidden>Versión sin conexión · la lectura de fotos necesita cobertura</p>
+
+<!-- ============ CARRERA ============ -->
+<div id="t-carrera" class="race2">
+  <aside class="inst">
+    <div class="tripbox">
+      <div class="tripv"><strong id="trip">0.00</strong><span>km</span></div>
+      <div class="gps"><span><i class="dot" id="gpsDot"></i><span id="gpsTxt">GPS parado</span></span><b id="spd">—</b></div>
+    </div>
+    <div class="adj">
+      <button data-adj="-0.1">−100</button><button data-adj="-0.01">−10</button><button data-adj="0.01">+10</button><button data-adj="0.1">+100</button>
+    </div>
+    <div class="ctl">
+      <button id="gpsBtn" class="go">Arrancar GPS</button>
+      <button id="calBtn" class="cal">Calibrar ▶ siguiente</button>
+    </div>
+    <div class="banner" id="speedBanner" hidden></div>
+    <div class="zone" id="zoneInfo" hidden></div>
+    <div class="capbadge">MODO CAP · navega con la brújula</div>
+    <div class="navc">
+      <svg id="rose" viewBox="-150 -150 300 300" role="img" aria-label="Dirección al siguiente punto"></svg>
+      <div class="navt">
+        <strong id="navName">—</strong>
+        <div class="navdist" id="navDist">—</div>
+        <div class="navrel" id="nRel">—</div>
+        <div class="navsub"><span id="nHdgL">Rumbo</span> <b id="nHdg">—</b> · tramo <b id="nLeg">—</b></div>
+      </div>
+    </div>
+    <div class="ctl">
+      <button id="projBtn">Proyectar desde aquí</button>
+      <button id="projOff" hidden>Quitar proyección</button>
+      <button id="fsBtn">Pantalla completa</button>
+    </div>
+    <details class="more"><summary>Más</summary>
+      <div class="row"><button id="tripSet">Poner trip…</button><button id="toPilot">Modo piloto</button></div>
+      <div class="row" id="tripSetRow" hidden><input id="tripVal" inputmode="decimal" placeholder="km" style="max-width:140px"><button id="tripOk" class="primary">Aplicar</button></div>
+      <p class="hint" id="navMode">Flecha al siguiente punto con coordenadas</p>
+      <p class="hint">CAP al punto <b id="nBrg">—</b> · fuera de línea <b id="nXte">—</b> · GPS <b id="nAcc">—</b></p>
+    </details>
+    <p class="msg" id="raceMsg"></p>
+  </aside>
+  <div id="cards" class="roll"></div>
+</div>
+
+<!-- ============ ROADBOOK ============ -->
+<div id="t-roadbook" hidden style="display:grid;gap:12px">
+  <section>
+    <h2>Leer fotos</h2>
+    <p class="hint">Con cobertura: portada (coordenadas) y todas las páginas de viñetas. Revisa luego km y CAP. Después pulsa «Guardar sin conexión».</p>
+    <div class="row" id="photoRow">
+      <input id="pick" type="file" accept="image/*" multiple style="max-width:260px">
+      <button id="read" class="primary" disabled>Leer fotos</button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="msg" id="readMsg"></p>
+  </section>
+  <section>
+    <h2>Viñetas</h2>
+    <div class="row">
+      <input id="qKm" inputmode="decimal" placeholder="km total" style="max-width:120px" autocomplete="off">
+      <input id="qCap" inputmode="numeric" placeholder="CAP" style="max-width:90px" autocomplete="off">
+      <button id="qAdd">Añadir</button><span class="msg" id="qMsg"></span>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Nº</th><th>Km</th><th>CAP</th><th>!</th><th>DZ</th><th>FZ</th><th>CP</th><th>Texto</th><th>Pág</th><th></th></tr></thead>
+      <tbody id="notes"></tbody>
+    </table></div>
+  </section>
+  <section>
+    <h2>Etapa</h2>
+    <div class="grid">
+      <label class="wide">Nombre<input id="stage"></label>
+    </div>
+    <div class="grid">
+      <label class="wide">Etapas en esta tablet<select id="stageSel" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)"></select></label>
+      <label class="wide">Importar etapa (fichero guardado desde claude.ai)<input id="importFile" type="file" accept=".html,.htm,.json,text/html,application/json"></label>
+    </div>
+    <p class="hint">Flujo: en claude.ai lees las fotos y pulsas «Guardar sin conexión»; en la app instalada, «Importar etapa» con ese fichero. Importar funciona sin cobertura.</p>
+    <div class="row">
+      <button id="saveOff" class="primary">Guardar sin conexión (.html)</button>
+      <button id="newStage">Nueva etapa</button>
+    </div>
+    <p class="msg" id="offMsg"></p>
+  </section>
+</div>
+
+<!-- ============ PUNTOS ============ -->
+<div id="t-puntos" hidden style="display:grid;gap:12px">
+  <section>
+    <h2>Puntos con coordenadas</h2>
+    <p class="hint">Salida, meta, ZN, CP… Formato UTM (<code>29R 750761 / 3443512</code>), grados o decimal. Km vacío = se estima.</p>
+    <div id="anchors" style="display:grid;gap:10px"></div>
+    <div class="row"><button id="addA">Añadir punto</button></div>
+  </section>
+  <section>
+    <h2>Ajustes</h2>
+    <div class="grid">
+      <label>Trip de más en dunas al proyectar (%)<input id="dunes" inputmode="decimal"></label>
+      <label>Radio de llegada a waypoint (m)<input id="arrR" inputmode="numeric"></label>
+      <label>Declinación si CAP magnético (°)<input id="decl" inputmode="decimal"></label>
+    </div>
+  </section>
+</div>
+
+<!-- ============ TRACK ============ -->
+<div id="t-track" hidden style="display:grid;gap:12px">
+  <section>
+    <h2>Track estimado</h2>
+    <div class="stats" id="tStats"></div>
+    <svg class="map" id="map" viewBox="0 0 600 420" role="img" aria-label="Track estimado de la etapa"></svg>
+    <p class="hint">Estima con km y CAP, corregida entre puntos conocidos. Ajuste mayor de ±20% o ±25° en un tramo = revisa viñetas. Es guía, no trazado exacto.</p>
+    <div class="row"><button id="dl" class="primary">Descargar GPX</button></div>
+    <p class="hint">Para Lowrance (SD → Archivos → Importar) o TwoNav (abrir el GPX). Lleva track, puntos, CP, peligros !!/!!! y la proyección activa.</p>
+    <p class="msg" id="exMsg"></p>
+  </section>
+</div>
+
+<div id="pilot" class="pilot" hidden>
+  <div class="ptop">
+    <div class="pspd"><strong id="pSpd">—</strong><span>km/h</span></div>
+    <div class="plim" id="pLim" hidden></div>
+    <div class="ptrip"><span>trip</span><b id="pTrip">0.00</b></div>
+  </div>
+  <div class="pdanger" id="pDanger" hidden></div>
+  <svg id="pRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg>
+  <div class="pcap"><strong id="pCap">—</strong><span id="pRel"></span></div>
+  <div class="pnext" id="pNext"></div>
+  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Calibrar ▶ siguiente</button><button id="pExit">Copiloto</button></div>
+</div>
+<div class="modal" id="roleView" hidden style="justify-content:center">
+  <strong style="color:#fff;font:700 28px var(--display);text-align:center">¿Quién usa este dispositivo?</strong>
+  <button id="roleCopi" class="rolebtn">Copiloto<small>Roadbook, trip y puntos</small></button>
+  <button id="rolePilot" class="rolebtn">Piloto<small>Flecha de CAP, velocidad y avisos</small></button>
+</div>
+
+<div class="modal" id="pageView" hidden>
+  <div class="row"><strong id="pvTitle" style="color:#fff;flex:1"></strong><button id="pvClose" class="primary">Cerrar</button></div>
+  <img id="pvImg" alt="Página del roadbook">
+</div>
+</main>
+<script type="application/json" id="seed">__SEED__</script>
+
+<script>
+const SRC=document.currentScript.textContent, MAIN0=document.getElementById("app").outerHTML;
+const $=s=>document.querySelector(s);
+const num=v=>{if(v===null||v===undefined||v==="")return null;const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:null};
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/'/g,"&#39;");
+const HAS=!!(window.claude&&window.claude.use);
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const newId=()=>"st"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const BLANK=()=>({id:newId(),stage:"Etapa",notes:[],anchors:[{name:"Salida",raw:"",km:"0"},{name:"Meta",raw:"",km:""}],dunes:8,arrR:50,decl:0});
+
+/* ---------- Estado ---------- */
+let SEED=null;try{const t=$("#seed").textContent.trim();if(t&&t[0]==="{")SEED=JSON.parse(t)}catch(e){}
+let S=null,IMGS={};
+if(SEED&&SEED.state){S=ls.get("rbgps-"+SEED.state.id)||SEED.state;IMGS=SEED.images||{}}
+const SEEDIMG=(SEED&&SEED.images)||{},SEEDID=SEED&&SEED.state?SEED.state.id:null;
+const lastId=ls.get("rbgps-last");
+if(lastId&&(!S||lastId!==S.id)){const o=ls.get("rbgps-"+lastId);if(o){S=o;IMGS={legend:SEEDIMG.legend}}}
+const idb={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const r=indexedDB.open("rbgps",1);r.onupgradeneeded=()=>r.result.createObjectStore("img");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))},
+  async put(k,v){try{const d=await this.open();await new Promise((res,rej)=>{const t=d.transaction("img","readwrite");t.objectStore("img").put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
+  async get(k){try{const d=await this.open();return await new Promise((res,rej)=>{const q=d.transaction("img").objectStore("img").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return null}}};
+const imgsToStore=()=>{const c={...IMGS};delete c.legend;return c};
+if(!S)S=BLANK();
+const save=()=>{ls.set("rbgps-"+S.id,S);ls.set("rbgps-last",S.id)};
+if(!HAS){$("#offline").hidden=false;$("#photoRow").hidden=true}
+
+/* ---------- Pestañas ---------- */
+function showTab(t){document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t?"true":"false"));
+  ["carrera","roadbook","puntos","track"].forEach(k=>$("#t-"+k).hidden=k!==t);if(t==="track")drawTrack();if(t==="carrera")raceRender()}
+document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+
+/* ---------- Coordenadas ---------- */
+function chk(lat,lon){return (isFinite(lat)&&isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)?{lat,lon}:null}
+function utmToLL(zone,band,E,N){
+  if(zone<1||zone>60)return null;
+  const a=6378137,f=1/298.257223563,e2=f*(2-f),ep2=e2/(1-e2),k0=0.9996,x=E-500000,y=band<"N"?N-10000000:N;
+  const M=y/k0,mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const p=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const C=ep2*Math.cos(p)**2,T=Math.tan(p)**2,Nn=a/Math.sqrt(1-e2*Math.sin(p)**2),R=a*(1-e2)/(1-e2*Math.sin(p)**2)**1.5,D=x/(Nn*k0);
+  const lat=p-(Nn*Math.tan(p)/R)*(D*D/2-(5+3*T+10*C-4*C*C-9*ep2)*D**4/24+(61+90*T+298*C+45*T*T-252*ep2-3*C*C)*D**6/720);
+  const lon=(D-(1+2*T+C)*D**3/6+(5-2*C+28*T-3*C*C+8*ep2+24*T*T)*D**5/120)/Math.cos(p);
+  return chk(lat*180/Math.PI,(zone-1)*6-180+3+lon*180/Math.PI);
+}
+function parseCoord(s){
+  if(!s)return null;s=String(s).toUpperCase().replace(/[’′]/g,"'").replace(/[”″]/g,'"').trim();
+  let m=s.match(/^\s*(\d{1,2})\s*([C-HJ-NP-X])\s*[,;]?\s*(\d{5,7}(?:[.,]\d+)?)\s*[\/,; ]\s*(\d{6,8}(?:[.,]\d+)?)\s*$/);
+  if(m)return utmToLL(+m[1],m[2],num(m[3]),num(m[4]));
+  m=s.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);if(m)return chk(+m[1],+m[2]);
+  m=s.match(/^\s*(-?\d+,\d+)\s*[; ]\s*(-?\d+,\d+)\s*$/);if(m)return chk(num(m[1]),num(m[2]));
+  const re=/([NSEWO])?\s*(-?\d+(?:[.,]\d+)?)(?:\s*[°º:\s]\s*(\d+(?:[.,]\d+)?))?(?:\s*['\s:]\s*(\d+(?:[.,]\d+)?))?\s*"?\s*([NSEWO])?/g;
+  const parts=[];let r;
+  while((r=re.exec(s))&&parts.length<2){
+    if(r[0].trim()===""){re.lastIndex++;continue}
+    if(r[1]&&r[5])re.lastIndex-=r[0].length-r[0].lastIndexOf(r[5]);
+    let v=Math.abs(num(r[2]))+(num(r[3])||0)/60+(num(r[4])||0)/3600;
+    const h=r[1]||r[5];if(String(r[2]).startsWith("-")||h==="S"||h==="W"||h==="O")v=-v;parts.push({v,h});
+  }
+  if(parts.length<2)return null;let [a,b]=parts;if(a.h&&"EWO".includes(a.h))[a,b]=[b,a];return chk(a.v,b.v);
+}
+const dm=(v,p,n,w)=>{const a=Math.abs(v);let d=Math.floor(a),mm=((a-d)*60).toFixed(3);if(mm==="60.000"){d++;mm="0.000"}return(v<0?n:p)+" "+String(d).padStart(w,"0")+"°"+mm.padStart(6,"0")+"'"};
+const fmt=c=>dm(c.lat,"N","S",2)+"  "+dm(c.lon,"E","W",3);
+const RE=6371008.8,rad=Math.PI/180;
+const hav=(a,b)=>{const p1=a.lat*rad,p2=b.lat*rad,dp=p2-p1,dl=(b.lon-a.lon)*rad,h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*RE*Math.asin(Math.sqrt(h))};
+const brg=(a,b)=>{const p1=a.lat*rad,p2=b.lat*rad,dl=(b.lon-a.lon)*rad;return((Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/rad)+360)%360};
+const norm180=a=>((a+540)%360)-180;
+
+/* ---------- Viñetas ---------- */
+const notesSorted=()=>S.notes.filter(n=>num(n.km)!==null).map(n=>({...n,km:num(n.km),cap:num(n.cap),danger:num(n.danger)||0,dz:num(n.dz)})).sort((a,b)=>a.km-b.km);
+function sortNotes(){S.notes.sort((a,b)=>(num(a.km)??1e9)-(num(b.km)??1e9))}
+function renderNotes(){
+  const tb=$("#notes");tb.innerHTML="";
+  S.notes.forEach((n,i)=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td class="n"><input id="nn${i}" value="${esc(n.n??"")}" inputmode="numeric" aria-label="Número"></td>
+      <td class="km"><input id="nk${i}" value="${esc(n.km??"")}" inputmode="decimal" aria-label="Km"></td>
+      <td class="cap"><input id="nc${i}" value="${esc(n.cap??"")}" inputmode="numeric" aria-label="CAP"></td>
+      <td class="s"><input id="nd${i}" value="${n.danger?"!".repeat(n.danger):""}" aria-label="Peligro"></td>
+      <td class="s"><input id="nz${i}" value="${esc(n.dz??"")}" inputmode="numeric" aria-label="Límite zona"></td>
+      <td><input id="nf${i}" type="checkbox" ${n.fz?"checked":""} aria-label="Fin de zona"></td>
+      <td><input id="np${i}" type="checkbox" ${n.cp?"checked":""} aria-label="CP"></td>
+      <td class="t"><input id="nt${i}" value="${esc(n.text)}" aria-label="Texto"></td>
+      <td class="s"><input id="ng${i}" value="${esc(n.page??"")}" inputmode="numeric" aria-label="Página"></td>
+      <td><button class="x" aria-label="Borrar">×</button></td>`;
+    tb.appendChild(tr);
+    const bind=(id,f,ev)=>tr.querySelector(id).addEventListener(ev||"change",e=>{f(e.target);save();onData()});
+    bind(`#nn${i}`,t=>n.n=num(t.value));
+    bind(`#nk${i}`,t=>{n.km=num(t.value);sortNotes();renderNotes()});
+    bind(`#nc${i}`,t=>{const c=num(t.value);n.cap=(c!==null&&c>=0&&c<360)?c:null});
+    bind(`#nd${i}`,t=>n.danger=Math.min(3,(t.value.match(/!/g)||[]).length||num(t.value)||0));
+    bind(`#nz${i}`,t=>n.dz=num(t.value));
+    bind(`#nf${i}`,t=>n.fz=t.checked);
+    bind(`#np${i}`,t=>n.cp=t.checked);
+    bind(`#nt${i}`,t=>n.text=t.value);
+    bind(`#ng${i}`,t=>n.page=num(t.value));
+    tr.querySelector(".x").onclick=()=>{S.notes.splice(i,1);save();renderNotes();onData()};
+  });
+}
+function quickAdd(){
+  const km=num($("#qKm").value),cv=$("#qCap").value.trim(),cap=num(cv),m=$("#qMsg");
+  if(km===null){m.className="msg e";m.textContent="Falta el km.";$("#qKm").focus();return}
+  if(cv!==""&&(cap===null||cap<0||cap>=360)){m.className="msg e";m.textContent="CAP entre 0 y 359.";return}
+  if(S.notes.some(n=>Math.abs((num(n.km)??-9)-km)<0.005)){m.className="msg e";m.textContent="Ya existe ese km.";return}
+  const lastN=S.notes.reduce((a,n)=>Math.max(a,num(n.n)??0),0);
+  S.notes.push({n:lastN?lastN+1:null,km,cap:cv===""?null:cap,danger:0,text:""});sortNotes();save();renderNotes();onData();
+  m.className="msg o";m.textContent="Añadida km "+km.toFixed(2);$("#qKm").value="";$("#qCap").value="";$("#qKm").focus();
+}
+$("#qAdd").onclick=quickAdd;
+$("#qKm").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#qCap").focus()}});
+$("#qCap").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();quickAdd()}});
+
+/* ---------- Puntos ---------- */
+function renderAnchors(){
+  const box=$("#anchors");box.innerHTML="";
+  S.anchors.forEach((a,i)=>{
+    const c=parseCoord(a.raw),d=document.createElement("div");d.className="grid";d.style.alignItems="end";
+    d.innerHTML=`<label>Nombre<input id="an${i}" value="${esc(a.name)}"></label>
+      <label style="grid-column:span 2">Coordenadas<input id="ac${i}" value="${esc(a.raw)}" autocomplete="off"><span class="${c?"ok":(a.raw?"bad":"")}">${c?fmt(c):(a.raw?"No reconozco el formato":"")}</span></label>
+      <label>Km<input id="ak${i}" value="${esc(a.km??"")}" inputmode="decimal" placeholder="estimar"></label>
+      <button class="x" aria-label="Quitar punto">×</button>`;
+    box.appendChild(d);
+    d.querySelector(`#an${i}`).onchange=e=>{a.name=e.target.value;save();onData()};
+    d.querySelector(`#ac${i}`).onchange=e=>{a.raw=e.target.value;save();renderAnchors();onData()};
+    d.querySelector(`#ak${i}`).onchange=e=>{a.km=e.target.value;save();onData()};
+    d.querySelector(".x").onclick=()=>{S.anchors.splice(i,1);save();renderAnchors();onData()};
+  });
+}
+$("#addA").onclick=()=>{S.anchors.push({name:"Punto",raw:"",km:""});save();renderAnchors()};
+const fields=["stage","dunes","arrR","decl"];
+function fillFields(){fields.forEach(k=>$("#"+k).value=S[k]??"");$("#stageName").textContent=S.stage||""}
+fields.forEach(k=>$("#"+k).addEventListener("input",e=>{S[k]=e.target.value;save();$("#stageName").textContent=S.stage||"";onData()}));
+
+/* ---------- Track estimado ---------- */
+let EST=null;
+function anchorsResolved(notes){
+  const lastKm=notes.length?notes[notes.length-1].km:null;
+  return S.anchors.map(a=>{const c=parseCoord(a.raw);let km=num(a.km);
+    if(km===null&&/salida|dss|start/i.test(a.name))km=0;
+    if(km===null&&/meta|llegada|ass|finish/i.test(a.name))km=lastKm;
+    return{name:a.name||"Punto",c,km}}).filter(a=>a.c);
+}
+function estCore(A,notes){
+  A=A.slice().sort((a,b)=>a.km-b.km);if(A.length<2)return{error:"Faltan salida y meta con coordenadas."};
+  const lat0=A[0].c.lat,lon0=A[0].c.lon,cs=Math.cos(lat0*rad);
+  const toXY=c=>({x:(c.lon-lon0)*rad*RE*cs,y:(c.lat-lat0)*rad*RE}),toLL=p=>({lat:lat0+p.y/RE/rad,lon:lon0+p.x/(RE*cs)/rad});
+  A.forEach(a=>a.p=toXY(a.c));
+  const decl=num(S.decl)||0;
+  let h=Math.atan2(A[1].p.x-A[0].p.x,A[1].p.y-A[0].p.y)/rad;
+  const dr=[{km:0,x:0,y:0}];let x=0,y=0,pk=0;const pts=[{km:0,cap:null}].concat(notes);
+  for(let i=1;i<pts.length;i++){const pc=pts[i-1].cap;if(pc!==null&&pc!==undefined)h=pc+decl;const d=(pts[i].km-pk)*1000;x+=d*Math.sin(h*rad);y+=d*Math.cos(h*rad);pk=pts[i].km;dr.push({km:pk,x,y})}
+  const lc=pts[pts.length-1].cap;if(lc!==null&&lc!==undefined)h=lc+decl;
+  const at=k=>{for(let i=1;i<dr.length;i++)if(k<=dr[i].km){const a=dr[i-1],b=dr[i],t=b.km>a.km?(k-a.km)/(b.km-a.km):0;return{x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)}}
+    const e=dr[dr.length-1],d=(k-e.km)*1000;return{x:e.x+d*Math.sin(h*rad),y:e.y+d*Math.cos(h*rad)}};
+  const segs=[];
+  for(let i=0;i<A.length-1;i++){const a=A[i],b=A[i+1],pa=at(a.km),pb=at(b.km),vx=pb.x-pa.x,vy=pb.y-pa.y,wx=b.p.x-a.p.x,wy=b.p.y-a.p.y,den=vx*vx+vy*vy;
+    let re=1,im=0;if(den>1){re=(wx*vx+wy*vy)/den;im=(wy*vx-wx*vy)/den}
+    segs.push({a,b,pa,re,im,scale:Math.hypot(re,im),rot:-Math.atan2(im,re)/rad})}
+  segs.forEach(s=>s.bad=Math.abs(s.scale-1)>0.2||Math.abs(s.rot)>25);
+  const seg=k=>segs.find(s=>k<=s.b.km)||segs[segs.length-1];
+  const fix=k=>{const p=at(k),s=seg(k),dx=p.x-s.pa.x,dy=p.y-s.pa.y;return{x:s.a.p.x+dx*s.re-dy*s.im,y:s.a.p.y+dx*s.im+dy*s.re}};
+  const k1=A[A.length-1].km;
+  const ks=[...new Set([...dr.map(d=>d.km),...A.map(a=>a.km)])].filter(k=>k>=A[0].km&&k<=k1).sort((a,b)=>a-b);
+  const track=ks.map(k=>{const p=fix(k);return{km:k,...p,...toLL(p)}});
+  const notePos=notes.filter(n=>n.km>=A[0].km&&n.km<=k1).map(n=>{const p=fix(n.km);return{...n,...p,...toLL(p)}});
+  return{A,segs,track,notePos,toXY,toLL};
+}
+function estimate(){
+  const notes=notesSorted(),all=anchorsResolved(notes),known=all.filter(a=>a.km!==null),unk=all.filter(a=>a.km===null);
+  let R=estCore(known,notes);if(R.error)return R;
+  for(const u of unk){const p=R.toXY(u.c);let best=null;
+    for(let i=1;i<R.track.length;i++){const a=R.track[i-1],b=R.track[i],vx=b.x-a.x,vy=b.y-a.y,L=vx*vx+vy*vy,t=L?Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/L)):0,d=Math.hypot(a.x+t*vx-p.x,a.y+t*vy-p.y);
+      if(!best||d<best.d)best={d,km:a.km+t*(b.km-a.km)}}
+    if(best){u.km=+best.km.toFixed(2);u.est=true;u.miss=best.d}}
+  const ok=unk.filter(u=>u.est&&u.km>known[0].km&&u.km<Math.max(...known.map(k=>k.km)));
+  R=estCore(known.concat(ok),notes);if(!R.error)R.est=unk.filter(u=>u.est);return R;
+}
+function drawTrack(){
+  EST=estimate();const svg=$("#map"),st=$("#tStats");
+  if(EST.error){svg.innerHTML=`<text x="300" y="210" text-anchor="middle" fill="var(--muted)" font-size="16">${esc(EST.error)}</text>`;st.innerHTML="";return}
+  const pts=[...EST.track,...EST.A.map(a=>a.p)];if(G.pos)pts.push(EST.toXY(G.pos));if(PROJ)PROJ.pts.forEach(p=>pts.push(EST.toXY(p)));
+  const minx=Math.min(...pts.map(p=>p.x)),maxx=Math.max(...pts.map(p=>p.x)),miny=Math.min(...pts.map(p=>p.y)),maxy=Math.max(...pts.map(p=>p.y));
+  const W=600,H=420,pad=34,k=Math.min((W-2*pad)/Math.max(maxx-minx,1),(H-2*pad)/Math.max(maxy-miny,1)),ox=(W-(maxx-minx)*k)/2,oy=(H-(maxy-miny)*k)/2;
+  const X=p=>+(ox+(p.x-minx)*k).toFixed(1),Y=p=>+(H-oy-(p.y-miny)*k).toFixed(1),nice=[0.5,1,2,5,10,20,50].find(v=>v*1000*k>70)||50;
+  let g=`<g font-family="var(--display)"><polyline points="${EST.track.map(p=>X(p)+","+Y(p)).join(" ")}" fill="none" stroke="var(--cap)" stroke-width="3" stroke-linejoin="round"/>`;
+  EST.notePos.forEach(n=>{if(n.cp)g+=`<rect x="${X(n)-4}" y="${Y(n)-4}" width="8" height="8" fill="var(--hi)" stroke="var(--fg)"/>`;else if(n.danger>=2)g+=`<circle cx="${X(n)}" cy="${Y(n)}" r="${n.danger>2?5:3.5}" fill="var(--warn)"/>`});
+  if(PROJ){const pp=PROJ.pts.map(p=>EST.toXY(p));g+=`<polyline points="${pp.map(p=>X(p)+","+Y(p)).join(" ")}" fill="none" stroke="var(--sand)" stroke-width="3" stroke-dasharray="6 4"/>`}
+  EST.A.forEach(a=>g+=`<rect x="${X(a.p)-6}" y="${Y(a.p)-6}" width="12" height="12" fill="var(--fg)"/><text x="${X(a.p)+9}" y="${Y(a.p)-8}" font-size="15" font-weight="600" fill="var(--fg)">${esc(a.name)} · ${a.km}</text>`);
+  if(G.pos){const p=EST.toXY(G.pos);g+=`<circle cx="${X(p)}" cy="${Y(p)}" r="7" fill="var(--ok)" stroke="var(--fg)" stroke-width="2"/>`}
+  g+=`<line x1="20" y1="${H-16}" x2="${20+nice*1000*k}" y2="${H-16}" stroke="var(--fg)" stroke-width="2"/><text x="20" y="${H-22}" font-size="13" fill="var(--muted)">${nice} km</text><text x="${W-20}" y="26" text-anchor="end" font-size="15" font-weight="700" fill="var(--fg)">N ↑</text></g>`;
+  svg.innerHTML=g;
+  st.innerHTML=`<div class="stat"><span>Viñetas</span><strong>${notesSorted().length}</strong></div>`+
+    (EST.est||[]).map(u=>`<div class="stat ${u.miss>3000?"w":""}"><span>${esc(u.name)} km estimado</span><strong>${u.km.toFixed(1)} · a ${(u.miss/1000).toFixed(1)} km</strong></div>`).join("")+
+    EST.segs.map((s,i)=>`<div class="stat ${s.bad?"w":""}"><span>Tramo ${esc(s.a.name)}→${esc(s.b.name)}</span><strong>${s.scale>=1?"+":""}${((s.scale-1)*100).toFixed(0)}% · ${s.rot>=0?"+":""}${s.rot.toFixed(0)}°</strong></div>`).join("");
+}
+
+/* ---------- GPS y trip ---------- */
+const G={on:false,watch:null,pos:null,acc:null,spd:null,last:null,course:null,compass:null,tripPos:null,tLast:null,wake:null,alerted:{},lastBeep:0};
+let TRIP=num((ls.get("rbgps-trip-"+S.id)||{}).v)??0;
+let tripDirty=false;setInterval(()=>{if(tripDirty){ls.set("rbgps-trip-"+S.id,{v:TRIP});tripDirty=false}},2000);
+const setTrip=v=>{TRIP=Math.max(0,v);tripDirty=true;raceRender()};
+let actx=null;
+function beep(n,f){try{navigator.vibrate&&navigator.vibrate(Array(n).fill([220,120]).flat())}catch(e){}
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();for(let k=0;k<n;k++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f||1200;o.connect(g);g.connect(actx.destination);
+    const t=actx.currentTime+k*0.3;g.gain.setValueAtTime(0.5,t);g.gain.setValueAtTime(0,t+0.18);o.start(t);o.stop(t+0.2)}}catch(e){}}
+function onOrient(e){let h=null;if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==="number")h=360-e.alpha;
+  if(h===null)return;const so=(screen.orientation&&screen.orientation.angle)||0;G.compass=(h+so+360)%360}
+async function gpsStart(){
+  const m=$("#raceMsg");
+  if(!("geolocation" in navigator)){m.className="msg e";m.textContent="Este navegador no da acceso al GPS.";return}
+  G.on=true;G.last=null;G.tripPos=null;beep(0);
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function")await DeviceOrientationEvent.requestPermission()}catch(e){}
+  window.addEventListener("deviceorientationabsolute",onOrient);window.addEventListener("deviceorientation",onOrient);
+  try{G.wake=await navigator.wakeLock.request("screen")}catch(e){}
+  G.watch=navigator.geolocation.watchPosition(gpsFix,err=>{$("#gpsDot").className="dot bad";
+    if(err.code===1){gpsStop();$("#gpsDot").className="dot bad";$("#gpsTxt").textContent=HAS?"GPS bloqueado dentro de Claude: usa la versión sin conexión":(location.protocol==="https:"?"Permiso de ubicación denegado: actívalo en el candado de la barra de direcciones":"Chrome bloquea el GPS en ficheros locales: usa la versión web")}else $("#gpsTxt").textContent="Buscando señal…"},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  $("#gpsBtn").textContent="Parar GPS";$("#gpsBtn").className="";$("#gpsTxt").textContent="Buscando señal…";
+}
+function gpsStop(){G.on=false;if(G.watch!==null)navigator.geolocation.clearWatch(G.watch);G.watch=null;try{G.wake&&G.wake.release()}catch(e){}G.wake=null;
+  window.removeEventListener("deviceorientationabsolute",onOrient);window.removeEventListener("deviceorientation",onOrient);
+  $("#gpsBtn").textContent="Arrancar GPS";$("#gpsBtn").className="go";$("#gpsDot").className="dot";$("#gpsTxt").textContent="GPS parado"}
+$("#gpsBtn").onclick=()=>G.on?gpsStop():gpsStart();
+document.addEventListener("visibilitychange",async()=>{if(G.on&&document.visibilityState==="visible"){try{G.wake=await navigator.wakeLock.request("screen")}catch(e){}}});
+function gpsFix(pos){
+  const c={lat:pos.coords.latitude,lon:pos.coords.longitude},acc=pos.coords.accuracy,t=pos.timestamp||Date.now();
+  let sp=pos.coords.speed;sp=(typeof sp==="number"&&!isNaN(sp))?sp:null;
+  if(acc<=30){
+    if(G.tripPos){const d=hav(G.tripPos,c);
+      if(d>=4&&d<600){TRIP+=d/1000;tripDirty=true;if(sp===null&&G.tLast&&t>G.tLast)sp=d/((t-G.tLast)/1000);G.tripPos=c;G.tLast=t}
+      else if(d>=600){G.tripPos=c;G.tLast=t}}
+    else{G.tripPos=c;G.tLast=t}
+  }
+  if(G.last){if(hav(G.last,c)>=12){G.course=brg(G.last,c);G.last=c}}else G.last=c;
+  const gh=pos.coords.heading;if(typeof gh==="number"&&!isNaN(gh)&&sp!==null&&sp>1.2)G.course=gh;
+  G.pos=c;G.acc=acc;G.spd=sp;
+  $("#gpsDot").className="dot "+(acc<=30?"on":"bad");$("#gpsTxt").textContent=`GPS ±${Math.round(acc)} m`;
+  if(PROJ)projAdvance();
+  raceRender();
+}
+document.querySelectorAll("[data-adj]").forEach(b=>b.onclick=()=>setTrip(TRIP+num(b.dataset.adj)));
+$("#calBtn").onclick=()=>{const nx=notesSorted().find(n=>n.km>TRIP+0.001);if(!nx)return;setTrip(nx.km);
+  $("#raceMsg").className="msg o";$("#raceMsg").textContent=`Trip calibrado a ${nx.km.toFixed(2)} (viñeta ${nx.n??""}).`};
+$("#tripSet").onclick=()=>{$("#tripSetRow").hidden=!$("#tripSetRow").hidden;$("#tripVal").value=TRIP.toFixed(2);$("#tripVal").focus()};
+$("#tripOk").onclick=()=>{const v=num($("#tripVal").value);if(v!==null){setTrip(v);$("#tripSetRow").hidden=true}};
+
+/* ---------- Proyección (dunas / fuera de pista) ---------- */
+let PROJ=null;
+function project(){
+  const m=$("#raceMsg");
+  if(!G.pos){m.className="msg e";m.textContent="Arranca el GPS primero: la proyección sale de tu posición.";return}
+  const notes=notesSorted(),k0=TRIP;
+  let hd=null;notes.forEach(n=>{if(n.km<=k0+0.005&&n.cap!==null)hd=n.cap});
+  const anc=anchorsResolved(notes).filter(a=>a.km!==null&&a.km>k0+0.05).sort((a,b)=>a.km-b.km)[0];
+  const kEnd=anc?anc.km:k0+40;
+  const nxt=notes.filter(n=>n.km>k0+0.005&&n.km<=kEnd+1e-9);
+  if(hd===null){const f=nxt.find(n=>n.cap!==null);m.className="msg e";m.textContent="No hay CAP en la viñeta actual"+(f?`. Pon el trip en la viñeta con CAP (km ${f.km.toFixed(2)}).`:".");return}
+  if(!nxt.length){m.className="msg e";m.textContent="No hay viñetas por delante para proyectar.";return}
+  const f=1-(num(S.dunes)||0)/100,decl=num(S.decl)||0,lat0=G.pos.lat,lon0=G.pos.lon,cs=Math.cos(lat0*rad);
+  const toLL=(x,y)=>({lat:lat0+y/RE/rad,lon:lon0+x/(RE*cs)/rad});
+  let x=0,y=0,pk=k0;const pts=[{name:"AQUI",km:k0,lat:lat0,lon:lon0}];
+  for(const n of nxt){const d=(n.km-pk)*1000*f;x+=d*Math.sin((hd+decl)*rad);y+=d*Math.cos((hd+decl)*rad);pk=n.km;
+    pts.push({name:"P"+(n.n??pts.length),km:n.km,text:n.text,...toLL(x,y)});if(n.cap!==null)hd=n.cap}
+  PROJ={pts,i:1,minD:Infinity,until:anc?anc.name:null};
+  $("#projOff").hidden=false;m.className="msg o";m.textContent=`Proyectados ${pts.length-1} waypoints`+(anc?` hasta ${anc.name}.`:".");raceRender();
+}
+function projAdvance(){const t=PROJ.pts[PROJ.i];if(!t)return;const d=hav(G.pos,t),rr=num(S.arrR)||50;PROJ.minD=Math.min(PROJ.minD,d);
+  if(d<=rr||(PROJ.minD<250&&d>PROJ.minD+80)){if(PROJ.i<PROJ.pts.length-1){PROJ.i++;PROJ.minD=Infinity;beep(2,900)}else if(!PROJ.done){PROJ.done=true;beep(3,900)}}}
+$("#projBtn").onclick=project;
+$("#fsBtn").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen();try{await screen.orientation.lock("landscape")}catch(e){}}}catch(e){$("#raceMsg").className="msg e";$("#raceMsg").textContent="Pantalla completa no disponible aquí. Instala la app en la pantalla de inicio."}};
+$("#projOff").onclick=()=>{PROJ=null;$("#projOff").hidden=true;$("#raceMsg").textContent="";raceRender()};
+
+/* ---------- Recorte de viñetas en la foto de la página ---------- */
+function vigBox(n){
+  if(n.page==null||!IMGS[String(n.page)])return null;
+  if(Array.isArray(n.box)&&n.box.length===2&&n.box[1]>n.box[0])return{src:IMGS[String(n.page)],y0:Math.max(0,n.box[0]-0.01),y1:Math.min(1,n.box[1]+0.01)};
+  const same=notesSorted().filter(o=>o.page===n.page),idx=same.findIndex(o=>o.km===n.km),pk=S.pageKm&&S.pageKm[n.page];
+  if(pk&&same.length>1){const sp=(pk[1]-pk[0])/100/(same.length-1),c=pk[0]/100+idx*sp+sp*0.04;return{src:IMGS[String(n.page)],y0:Math.max(0,c-sp*0.56),y1:Math.min(1,c+sp*0.56)}}
+  const cnt=Math.max(5,same.length),top=0.07,bot=0.83,rh=(bot-top)/cnt,c=top+(idx+0.5)*rh;
+  return{src:IMGS[String(n.page)],y0:Math.max(0,c-rh*0.68),y1:Math.min(1,c+rh*0.68)};
+}
+const IMGAR={};
+function vigHTML(n,small){const b=vigBox(n);if(!b)return"";
+  if(!(b.src in IMGAR)){IMGAR[b.src]=0;const i=new Image();i.onload=()=>{IMGAR[b.src]=i.naturalHeight/i.naturalWidth;raceRender()};i.src=b.src;return""}
+  const r=IMGAR[b.src];if(!r)return"";const x0=0.03,x1=0.97,w=x1-x0,h=b.y1-b.y0;
+  return `<div class="vig${small?" sm":""}" data-page="${esc(n.page)}" style="--ar:${(w/(h*r)).toFixed(4)}"><img alt="Viñeta ${esc(n.n??"")}" src="${b.src}" style="width:${(100/w).toFixed(3)}%;left:${(-x0/w*100).toFixed(3)}%;top:${(-b.y0/h*100).toFixed(3)}%"></div>`}
+
+/* ---------- Pantalla de carrera ---------- */
+const WPN={V:"visible",M:"enmascarado",E:"eclipse",C:"escondido",S:"seguridad"};
+const GLOS={"SR": "piedras/rocas", "SRx": "pista rocosa", "CLP": "colapsado", "onR": "a la derecha", "onL": "a la izquierda", "keR": "mantenerse dcha", "keL": "mantenerse izq", "keS": "siga recto", "MP": "pista principal", "FMP": "seguir pista principal", "QT": "dejar", "BG": "grande", "SM": "pequeño", "VG": "vegetación", "GV": "grava", "NR": "estrecho", "GAR": "rodear", "Mx": "muchos", "BTW": "entre", "RT": "volver a tomar", "FA": "seguir a lo largo", "VAL": "valle", "DN": "duna", "DNx": "dunas", "SA": "arenas", "BAD": "malo", "RGH": "duro", "IMP": "imperativo", "OP": "fuera pista", "RO": "carretera", "FRO": "seguir carretera", "P": "pista", "R": "derecha", "L": "izquierda", "L/R": "izq. y dcha.", "R/L": "dcha. e izq.", "IN": "dentro", "AW": "siempre"};
+function gloss(t){if(!t)return"";const seen=new Set(),out=[];String(t).split(/[\s·,;]+/).forEach(w=>{const k=w.replace(/[^\wáéíóú/]/gi,"");const v=GLOS[k];if(v&&k.length>1&&!seen.has(k)){seen.add(k);out.push(k+" = "+v)}});return out.join(" · ")}
+function card(n,kind){
+  if(!n)return"";
+  const left=n.km-TRIP,chips=[];
+  if(n.cp)chips.push(`<span class="chip cp">CP</span>`);if(n.dz)chips.push(`<span class="chip dz">DZ ${esc(n.dz)}</span>`);if(n.fz)chips.push(`<span class="chip fz">FZ</span>`);
+  if(n.wp)chips.push(`<span class="chip wp">WP ${esc(n.wp)} · ${esc(WPN[n.wp]||"")}</span>`);
+  const lab=kind==="next"?"Siguiente":kind==="prev"?"Actual":"";
+  const crop=vigHTML(n,false),gl=gloss(n.text);
+  const body=crop||`<div class="plain"><span class="km">${n.km.toFixed(2)} <small>Nº ${esc(n.n??"–")}</small></span>${n.cap!==null?`<span class="capbig">${n.capk===">"?"→":""}${n.cap}°</span>`:""}${n.danger?`<span class="dg">${"!".repeat(n.danger)}</span>`:""}${n.text?`<span>${esc(n.text)}</span>`:""}</div>`;
+  return `<div class="ri ${kind} ${kind==="next"&&n.danger>=2&&left<0.25?"alert":""}">
+    ${lab?`<span class="lab">${lab}</span>`:""}
+    ${kind!=="prev"?`<div class="tag"><span class="rem">${(left>=0?left:0).toFixed(2)}</span></div>`:""}
+    ${body}
+    ${(chips.length||gl)?`<div class="foot">${chips.join("")}${gl?`<span>${esc(gl)}</span>`:""}</div>`:""}
+  </div>`;
+}
+const RL={last:null};
+function raceRender(){
+  $("#trip").textContent=TRIP.toFixed(2);
+  $("#spd").textContent=G.spd===null?"— km/h":Math.round(G.spd*3.6)+" km/h";
+  const notes=notesSorted();
+  let pi=-1;notes.forEach((n,i)=>{if(n.km<=TRIP+0.005)pi=i});
+  const prev=notes[pi],next=notes[pi+1],after=notes[pi+2];
+  $("#cards").innerHTML=notes.length?card(prev,"prev")+card(next,"next")+notes.slice(pi+2,pi+6).map(n=>card(n,"after")).join(""):`<section><p class="hint">Sin viñetas. Ve a Roadbook y lee las fotos o mételas a mano.</p></section>`;
+  document.querySelectorAll(".pv,.vig").forEach(b=>b.onclick=()=>openPage(b.dataset.page));
+  const nx=document.querySelector(".ri.next");if(nx&&RL.last!==next?.km){RL.last=next?.km;const r=nx.getBoundingClientRect();const two=getComputedStyle($("#t-carrera")).gridTemplateColumns.split(" ").length>1;nx.style.scrollMarginTop=(two?60:$(".inst").offsetHeight+60)+"px";if(r.top<(two?0:$(".inst").getBoundingClientRect().bottom)||r.top>innerHeight*0.6)nx.scrollIntoView({block:"start",behavior:"smooth"})}
+  // alertas de peligro
+  if(next&&next.danger>=2&&next.km-TRIP<0.2&&!G.alerted[next.km]){G.alerted[next.km]=1;if(G.on)beep(next.danger,1500)}
+  // zona de velocidad
+  let lim=null;notes.forEach(n=>{if(n.km<=TRIP+0.005){if(n.dz)lim=n.dz;if(n.fz)lim=null}});
+  $("#zoneInfo").hidden=!lim;if(lim)$("#zoneInfo").textContent=`Zona controlada · máx ${lim} km/h`;
+  const over=lim&&G.spd!==null&&G.spd*3.6>lim+1;$("#speedBanner").hidden=!over;
+  if(over){$("#speedBanner").textContent=`LÍMITE ${lim} · VAS A ${Math.round(G.spd*3.6)}`;if(Date.now()-G.lastBeep>5000){G.lastBeep=Date.now();beep(3,700)}}
+  // CAP del tramo
+  let legCap=null,legK="";notes.forEach(n=>{if(n.km<=TRIP+0.005&&n.cap!==null){legCap=n.cap;legK=n.capk||""}});
+  const capMode=!!PROJ||legK==="c"||(prev&&/DN|dunas|OP|fuera de pista/i.test(prev.text||""));
+  $("#t-carrera").classList.toggle("capmode",capMode);
+  navRender(legCap,capMode);
+  pilotRender({next,lim,legCap,capMode});
+}
+function navTarget(){
+  if(PROJ){const t=PROJ.pts[PROJ.i];return t?{name:t.name,c:t,from:PROJ.pts[PROJ.i-1],mode:`Proyección · ${PROJ.i} de ${PROJ.pts.length-1}`+(PROJ.until?` hasta ${PROJ.until}`:"")}:null}
+  const notes=notesSorted(),A=anchorsResolved(notes);
+  let est=null;if(A.some(a=>a.km===null)){if(!EST)EST=estimate();est=EST&&EST.est}
+  const list=A.map(a=>({...a,km:a.km!==null?a.km:((est||[]).find(u=>u.name===a.name)||{}).km??null})).filter(a=>a.km!==null&&a.km>TRIP+0.05).sort((a,b)=>a.km-b.km);
+  const t=list[0];return t?{name:t.name,c:t.c,mode:`Siguiente punto con coordenadas · km ${t.km.toFixed(1)}`}:null;
+}
+function navRender(legCap,capMode){
+  const t=navTarget(),moving=G.spd!==null?G.spd>1.2:G.course!==null;
+  let hd=null,src="";if(moving&&G.course!==null){hd=G.course;src="GPS"}else if(G.compass!==null){hd=G.compass;src="brújula"}else if(G.course!==null){hd=G.course;src="GPS (último)"}
+  $("#nHdgL").textContent="Rumbo "+src;$("#nHdg").textContent=hd===null?"—":Math.round(hd)+"°";
+  $("#nLeg").textContent=legCap===null||legCap===undefined?"—":legCap+"°"+(hd!==null&&moving?` · ${Math.abs(Math.round(norm180(legCap-hd)))<3?"ok":Math.abs(Math.round(norm180(legCap-hd)))+"° "+(norm180(legCap-hd)>0?"dcha":"izq")}`:"");
+  $("#nAcc").textContent=G.acc===null?"—":"±"+Math.round(G.acc)+" m";
+  $("#navMode").textContent=t?t.mode:"Sin punto por delante";$("#navName").textContent=t?t.name:"—";
+  if(!t||!G.pos){
+    if(capMode&&legCap!==null&&legCap!==undefined){$("#navName").textContent="Mantén CAP "+legCap+"°";$("#navDist").textContent=legCap+"°";$("#nBrg").textContent=legCap+"°";$("#nXte").textContent="—";
+      if(hd!==null){const r=norm180(legCap-hd);$("#nRel").textContent=Math.abs(r)<3?"recto":Math.round(Math.abs(r))+"° "+(r>0?"dcha":"izq")}else $("#nRel").textContent=G.on?"en marcha da el rumbo":"arranca el GPS";
+      drawRose(legCap,hd);return}
+    $("#navDist").textContent="—";["#nBrg","#nRel","#nXte"].forEach(s=>$(s).textContent="—");drawRose(null,hd);return}
+  const d=hav(G.pos,t.c),b=brg(G.pos,t.c);
+  $("#navDist").textContent=d<1000?Math.round(d)+" m":(d/1000).toFixed(2)+" km";$("#nBrg").textContent=Math.round(b)+"°";
+  if(hd!==null){const r=norm180(b-hd);$("#nRel").textContent=Math.abs(r)<3?"recto":Math.round(Math.abs(r))+"° "+(r>0?"dcha":"izq")}else $("#nRel").textContent="—";
+  if(t.from){const a=t.from,cs=Math.cos(a.lat*rad),ab={x:(t.c.lon-a.lon)*cs,y:t.c.lat-a.lat},ap={x:(G.pos.lon-a.lon)*cs,y:G.pos.lat-a.lat},L=Math.hypot(ab.x,ab.y);
+    if(L>0){const x=(ab.x*ap.y-ab.y*ap.x)/L*rad*RE;$("#nXte").textContent=Math.abs(x)<10?"en línea":Math.round(Math.abs(x))+" m "+(x>0?"izq":"dcha")}}else $("#nXte").textContent="—";
+  drawRose(b,hd);
+}
+function drawRose(b,hd,sel){
+  const rot=hd===null?0:-hd;let g=`<g transform="rotate(${rot})"><circle r="128" fill="var(--panel)" stroke="var(--line)" stroke-width="3"/>`;
+  for(let k=0;k<360;k+=10){const big=k%30===0,r1=big?110:118,s=Math.sin(k*rad),c=-Math.cos(k*rad);g+=`<line x1="${(s*r1).toFixed(1)}" y1="${(c*r1).toFixed(1)}" x2="${(s*126).toFixed(1)}" y2="${(c*126).toFixed(1)}" stroke="var(--muted)" stroke-width="${big?3:1.5}"/>`}
+  [["N",0],["E",90],["S",180],["O",270]].forEach(([l,k])=>{const s=Math.sin(k*rad)*92,c=-Math.cos(k*rad)*92;g+=`<text x="${s.toFixed(1)}" y="${(c+9).toFixed(1)}" text-anchor="middle" font-family="var(--display)" font-weight="700" font-size="26" fill="${l==="N"?"var(--warn)":"var(--fg)"}" transform="rotate(${-rot} ${s.toFixed(1)} ${c.toFixed(1)})">${l}</text>`});
+  if(b!==null){const s=Math.sin(b*rad),c=-Math.cos(b*rad);g+=`<circle cx="${(s*118).toFixed(1)}" cy="${(c*118).toFixed(1)}" r="11" fill="var(--hi)" stroke="var(--fg)" stroke-width="2"/>`}
+  g+=`</g>`;
+  if(b!==null){const ang=hd===null?b:b-hd;g+=`<g transform="rotate(${ang.toFixed(1)})"><path d="M0,-82 L32,30 L0,12 L-32,30 Z" fill="var(--cap)" stroke="var(--fg)" stroke-width="2"/></g>`}
+  if(hd!==null)g+=`<path d="M0,-146 L10,-130 L-10,-130 Z" fill="var(--fg)"/>`;
+  $(sel||"#rose").innerHTML=g;
+}
+function openPage(p){const src=IMGS[String(p)];if(!src)return;$("#pvImg").src=src;$("#pvTitle").textContent="Página "+p;$("#pageView").hidden=false}
+$("#legendBtn").onclick=()=>{if(IMGS.legend){$("#pvImg").src=IMGS.legend;$("#pvTitle").textContent="Leyenda de símbolos";$("#pageView").hidden=false}};
+$("#pvClose").onclick=()=>{$("#pageView").hidden=true;$("#pvImg").removeAttribute("src")};
+
+/* ---------- Leer fotos ---------- */
+let files=[],sampleFn=null;
+const PROMPT=`Esta foto es una página de un roadbook de rally todoterreno.
+Si es la PORTADA o una página de información sin viñetas: devuelve kind "cover" y en points los puntos con coordenadas (salida, meta, zonas neutralizadas, asistencias, CP...), con su km si aparece. Copia las coordenadas tal cual (UTM tipo "29R 750761 / 3443512", o grados).
+Si es una página de VIÑETAS: devuelve kind "notes" y una nota por fila:
+- n: número pequeño arriba a la izquierda de la fila.
+- km: número grande en la casilla de la izquierda (km TOTAL, decimal con coma).
+- cap: número grande AZUL junto al dibujo (0-359), o "CAP 223"/"FCAP 223" en el texto. null si no hay.
+- danger: cuántos signos ! rojos tiene la viñeta (0 a 3, el máximo que aparezca).
+- cp: true si es un control de paso (CP).
+- dz: si empieza zona de velocidad controlada (círculo DZ o señal de velocidad en círculo rojo sin tachar), el límite en km/h; si no, null.
+- fz: true si termina la zona (círculo FZ o señal de velocidad tachada).
+- wp: si la viñeta tiene un waypoint en círculo azul o rojo, su letra: "V" visible, "M" enmascarado, "E" eclipse, "C" escondido, "S" seguridad; si no, null.
+- capk: tipo de CAP: "" normal, "A" rumbo medio (número con A), "c" rumbo calculado (número con c), ">" rumbo cambiante (flecha antes del número).
+- text: texto de la columna derecha con las abreviaturas tal cual (sin el número sobre fondo amarillo).
+- box: [y0, y1] posición vertical de la fila completa de esa viñeta en la foto, como fracción de la altura de la imagen (0 = arriba, 1 = abajo), de la línea superior a la inferior de la fila.
+page: número X de "Página X de Y" del pie, si se ve.
+Ignora filas cortadas sin km visible.
+Responde SOLO con JSON: {"kind":"notes","page":3,"notes":[{"n":30,"km":36.60,"cap":145,"capk":"","danger":2,"cp":false,"wp":"V","dz":null,"fz":false,"text":"SR","box":[0.12,0.27]}],"points":[]}
+Usa punto decimal.`;
+if(HAS)(async()=>{try{sampleFn=await window.claude.use("sample")}catch(e){}
+  if(!sampleFn){$("#readMsg").className="msg e";$("#readMsg").textContent="La lectura de fotos no está disponible aquí. Mete las viñetas a mano."}updRead()})();
+function updRead(){$("#read").disabled=!sampleFn||!files.some(f=>f.state!=="done")}
+$("#pick").onchange=e=>{for(const f of e.target.files){const t=document.createElement("img");t.className="thumb";t.alt=f.name;t.src=URL.createObjectURL(f);$("#thumbs").appendChild(t);files.push({file:f,el:t,state:"new"})}e.target.value="";updRead()};
+async function shrink(file,max,q){const img=await createImageBitmap(file),k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",q));return{blob,url:c.toDataURL("image/jpeg",q*0.8)}}
+function mergeNotes(list,page){let added=0;
+  for(const r of list||[]){const km=num(r.km);if(km===null)continue;let cap=num(r.cap);if(cap!==null&&(cap<0||cap>359))cap=null;
+    const wp=/^[VMECS]$/.test(String(r.wp||"").toUpperCase())?String(r.wp).toUpperCase():null,capk=["A","c",">"].includes(r.capk)?r.capk:"";
+    const bx=Array.isArray(r.box)&&r.box.length===2?[num(r.box[0]),num(r.box[1])]:null;
+    const n={n:num(r.n),km,cap,capk,danger:Math.max(0,Math.min(3,num(r.danger)||0)),cp:!!r.cp,wp,dz:num(r.dz),fz:!!r.fz,text:String(r.text||""),page,box:bx&&bx[0]!==null&&bx[1]!==null&&bx[1]>bx[0]&&bx[0]>=0&&bx[1]<=1?bx:null};
+    const dup=S.notes.find(o=>(n.n!==null&&o.n===n.n)||Math.abs((num(o.km)??-9)-km)<0.005);
+    if(dup){for(const k of["n","cap","capk","wp","dz","page","box"])if(dup[k]===null||dup[k]===undefined)dup[k]=n[k];if(!dup.text)dup.text=n.text;dup.danger=Math.max(dup.danger||0,n.danger);dup.cp=dup.cp||n.cp;dup.fz=dup.fz||n.fz}
+    else{S.notes.push(n);added++}}
+  return added}
+function mergePoints(list){let added=0;
+  for(const p of list||[]){const c=parseCoord(p.coord);if(!c)continue;
+    if(S.anchors.some(a=>{const ac=parseCoord(a.raw);return ac&&hav(ac,c)<30}))continue;
+    const name=String(p.name||"Punto").slice(0,30),blank=S.anchors.find(a=>!a.raw&&a.name.toLowerCase()===name.toLowerCase());
+    if(blank){blank.raw=p.coord;if(num(p.km)!==null)blank.km=String(p.km)}else S.anchors.push({name,raw:String(p.coord),km:num(p.km)!==null?String(p.km):""});added++}
+  return added}
+const errCopy={not_granted:"No se ha dado permiso para usar Claude desde la página.",rate_limited:"Demasiadas peticiones seguidas. Espera unos segundos y vuelve a pulsar Leer fotos.",images_unavailable:"Esta vista no permite enviar imágenes a Claude."};
+$("#read").onclick=async()=>{
+  const todo=files.filter(f=>f.state!=="done");if(!todo.length)return;
+  if(S.id==="iriki23et1"){S=BLANK();IMGS={legend:IMGS.legend};TRIP=0;fillFields();renderAnchors()}
+  $("#read").disabled=true;let ok=0,nAdd=0,pAdd=0,fail=0,why="";const msg=$("#readMsg");msg.className="msg";
+  const run=async f=>{f.state="busy";f.el.className="thumb busy";msg.textContent=`Leyendo ${ok+fail+1} de ${todo.length}…`;
+    try{const big=await shrink(f.file,1800,0.85),small=await shrink(f.file,1000,0.7);
+      const out=await sampleFn.json(PROMPT,{images:[big.blob],modelTier:"default"});
+      const page=num(out&&out.page)??(100+files.indexOf(f));IMGS[String(out&&out.kind==="cover"?0:page)]=small.url;
+      nAdd+=mergeNotes(out&&out.notes,page);pAdd+=mergePoints(out&&out.points);f.state="done";f.el.className="thumb done";ok++}
+    catch(e){f.state="err";f.el.className="thumb err";fail++;if(e&&errCopy[e.code])why=errCopy[e.code]}};
+  const q=[...todo];await Promise.all([0,1].map(async()=>{while(q.length)await run(q.shift())}));
+  sortNotes();save();idb.put(S.id,imgsToStore());renderNotes();renderAnchors();renderStages();onData();
+  msg.textContent=`${ok} foto(s) leídas: ${nAdd} viñetas y ${pAdd} puntos nuevos.`+(fail?` ${fail} fallaron (borde rojo): ${why||"vuelve a pulsar Leer fotos."}`:" Revisa km y CAP, mira Puntos y guarda sin conexión.");
+  msg.className="msg "+(fail?"e":"o");updRead();
+};
+
+/* ---------- Guardar / exportar ---------- */
+let dl=null;const dlReady=HAS?(async()=>{try{dl=await window.claude.use("downloads")}catch(e){}})():Promise.resolve();
+async function saveFile(name,blob){await dlReady;if(dl){await dl.save({filename:name,data:blob});return}if(HAS)throw{code:"unavailable"};
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+const slug=s=>(s||"etapa").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"etapa";
+const say=(id,t,c)=>{const m=$(id);m.textContent=t;m.className="msg "+(c||"")};
+$("#saveOff").onclick=async()=>{
+  const seed=JSON.stringify({state:S,images:IMGS}).replace(/</g,"\\u003c");
+  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Roadbook GPS · ${esc(S.stage)}</title>${$("#fontlink").outerHTML}${$("#css").outerHTML}</head><body>${MAIN0}<script type="application/json" id="seed">${seed}<\/script><script>${SRC}<\/script></body></html>`;
+  try{await saveFile(slug(S.stage)+".html",new Blob([html],{type:"text/html"}));say("#offMsg",`Guardada (${Math.round(html.length/1024)} KB). Ábrela en la tablet desde Archivos con Chrome.`,"o")}
+  catch(e){if(e&&e.code==="declined")return;say("#offMsg","No se pudo guardar desde aquí.","e")}};
+let armNew=false;
+$("#newStage").onclick=e=>{if(!armNew){armNew=true;e.target.textContent="Pulsa otra vez: borra viñetas y puntos";setTimeout(()=>{armNew=false;e.target.textContent="Nueva etapa"},3000);return}
+  armNew=false;e.target.textContent="Nueva etapa";S=BLANK();IMGS={legend:IMGS.legend};TRIP=0;PROJ=null;save();fillFields();renderNotes();renderAnchors();renderStages();onData()};
+const xe=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function gpx(){
+  if(!EST)EST=estimate();if(EST.error)return null;const nm=(S.stage||"Etapa").trim().slice(0,20),c=v=>v.toFixed(6);
+  let o=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Roadbook GPS" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${xe(nm)}</name></metadata>\n`;
+  EST.A.forEach(a=>o+=`<wpt lat="${c(a.c.lat)}" lon="${c(a.c.lon)}"><name>${xe(a.name.slice(0,14))}</name><desc>km ${a.km}</desc><sym>Flag</sym></wpt>\n`);
+  EST.notePos.filter(n=>n.cp||n.danger>=2).forEach(n=>o+=`<wpt lat="${c(n.lat)}" lon="${c(n.lon)}"><name>${n.cp?"CP"+(n.n??""):(n.n??"")+" "+"!".repeat(n.danger)}</name><desc>km ${n.km.toFixed(2)} ${xe(n.text)} (estimado)</desc><sym>${n.cp?"Flag":"Danger Area"}</sym></wpt>\n`);
+  if(PROJ){PROJ.pts.forEach(p=>o+=`<wpt lat="${c(p.lat)}" lon="${c(p.lon)}"><name>${xe(p.name)}</name><desc>proyección km ${p.km.toFixed(2)}</desc><sym>Waypoint</sym></wpt>\n`);
+    o+=`<rte><name>Proyeccion</name>\n`;PROJ.pts.forEach(p=>o+=`<rtept lat="${c(p.lat)}" lon="${c(p.lon)}"><name>${xe(p.name)}</name></rtept>\n`);o+=`</rte>\n`}
+  o+=`<trk><name>${xe(nm.slice(0,14))} est</name><trkseg>\n`;EST.track.forEach(p=>o+=`<trkpt lat="${c(p.lat)}" lon="${c(p.lon)}"></trkpt>\n`);
+  return o+`</trkseg></trk>\n</gpx>\n`;
+}
+$("#dl").onclick=async()=>{const g=gpx();if(!g){say("#exMsg",EST&&EST.error||"Faltan datos.","e");return}
+  try{await saveFile(slug(S.stage)+".gpx",new Blob([g],{type:"application/gpx+xml"}));say("#exMsg","GPX guardado.","o")}
+  catch(e){if(e&&e.code==="declined")return;
+    if(e&&e.code==="rejected_extension"){try{await saveFile(slug(S.stage)+"-gpx.txt",new Blob([g],{type:"text/plain"}));say("#exMsg","Guardado como .txt: cambia la extensión a .gpx.","o");return}catch(_){}}
+    say("#exMsg","No se pudo guardar aquí. Usa la versión sin conexión.","e")}};
+
+/* ---------- Arranque ---------- */
+function onData(){EST=null;if(!$("#t-track").hidden)drawTrack();raceRender()}
+/* ---------- Modo piloto ---------- */
+const PL={dev:0};
+function setRole(r,fs){ls.set("rbgps-role",r);$("#roleView").hidden=true;const pil=r==="pilot";$("#pilot").hidden=!pil;document.body.style.overflow=pil?"hidden":"";
+  if(pil&&fs){try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}raceRender()}
+function pilotRender(c){
+  if($("#pilot").hidden)return;
+  const {next,lim,legCap,capMode}=c;
+  $("#pSpd").textContent=G.spd===null?"—":Math.round(G.spd*3.6);$("#pTrip").textContent=TRIP.toFixed(2);
+  $("#pLim").hidden=!lim;if(lim)$("#pLim").textContent=lim;
+  $("#pilot").classList.toggle("over",!!(lim&&G.spd!==null&&G.spd*3.6>lim+1));
+  $("#pGps").hidden=G.on;
+  const moving=G.spd!==null?G.spd>1.2:G.course!==null;
+  let hd=null;if(moving&&G.course!==null)hd=G.course;else if(G.compass!==null)hd=G.compass;else if(G.course!==null)hd=G.course;
+  let b=null,lab="—";const t=PROJ?navTarget():null;
+  if(t&&G.pos){b=brg(G.pos,t.c);const d=hav(G.pos,t.c);lab=t.name+" · "+(d<1000?Math.round(d)+" m":(d/1000).toFixed(1)+" km")}
+  else if(legCap!==null&&legCap!==undefined){b=legCap;lab="CAP "+legCap+"°"}
+  $("#pCap").textContent=lab;const rel=$("#pRel");
+  if(b!==null&&hd!==null){const r=norm180(b-hd),a=Math.abs(Math.round(r));rel.textContent=a<3?"recto":a+"° "+(r>0?"dcha":"izq");rel.className=a<5?"ok":(a>15&&(capMode||PROJ)?"bad":"");
+    if((capMode||PROJ)&&moving&&a>15&&Date.now()-PL.dev>4000){PL.dev=Date.now();beep(1,500)}}
+  else{rel.textContent=G.on?(b!==null?"sin rumbo":""):"arranca el GPS";rel.className=""}
+  drawRose(b,hd,"#pRose");
+  const dg=$("#pDanger"),rem=next?next.km-TRIP:null,m=rem===null?0:Math.max(0,Math.round(rem*100)*10);
+  if(next&&next.danger>=2&&rem<=0.3){dg.hidden=false;dg.className="pdanger";dg.textContent="!".repeat(next.danger)+" en "+m+" m";
+    [["3",0.3],["1",0.1]].forEach(([k,lim2])=>{const key="p"+k+next.km;if(rem<=lim2&&!G.alerted[key]){G.alerted[key]=1;if(G.on)beep(next.danger,1500)}})}
+  else if(next&&next.dz&&rem<=0.3){dg.hidden=false;dg.className="pdanger z";dg.textContent="ZONA "+next.dz+" en "+m+" m"}
+  else dg.hidden=true;
+  $("#pNext").innerHTML=next?vigHTML(next,false)+`<div class="prem">${rem<1?m+" m":rem.toFixed(1)+" km"}</div>`:"";
+}
+$("#pGps").onclick=()=>$("#gpsBtn").click();$("#pCal").onclick=()=>$("#calBtn").click();
+$("#pExit").onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}setRole("copi")};
+$("#roleCopi").onclick=()=>setRole("copi");$("#rolePilot").onclick=()=>setRole("pilot",true);$("#toPilot").onclick=()=>setRole("pilot",true);
+
+/* ---------- Etapas: importar y cambiar ---------- */
+function switchTo(st,imgs,persist){S=st;if(!S.id)S.id=newId();IMGS={...imgs,legend:SEEDIMG.legend};save();if(persist)idb.put(S.id,imgsToStore());
+  TRIP=num((ls.get("rbgps-trip-"+S.id)||{}).v)??0;PROJ=null;$("#projOff").hidden=true;fillFields();sortNotes();renderNotes();renderAnchors();renderStages();onData()}
+function renderStages(){const sel=$("#stageSel"),ids=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^rbgps-(?!last$|trip-)/.test(k))ids.push(k.slice(6))}}catch(e){}
+  if(SEEDID&&!ids.includes(SEEDID))ids.push(SEEDID);if(!ids.includes(S.id))ids.push(S.id);
+  sel.innerHTML=ids.map(id=>{const st=id===S.id?S:(ls.get("rbgps-"+id)||(id===SEEDID?SEED.state:{stage:id}));return`<option value="${esc(id)}"${id===S.id?" selected":""}>${esc(st.stage||id)} · ${(st.notes||[]).length} viñetas</option>`}).join("")}
+$("#stageSel").onchange=async e=>{const id=e.target.value;let st=ls.get("rbgps-"+id);if(!st&&id===SEEDID)st=SEED.state;if(!st)return;
+  const imgs=id===SEEDID?SEEDIMG:((await idb.get(id))||{});switchTo(st,imgs,false);say("#offMsg",`Etapa «${S.stage}» cargada.`,"o")};
+$("#importFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const t=await f.text(),mm=t.match(/<script type="application\/json" id="seed">([\s\S]*?)<\/script>/),j=JSON.parse(mm?mm[1]:t);
+    if(!j||!j.state||!Array.isArray(j.state.notes))throw 0;
+    switchTo(j.state,j.images||{},true);say("#offMsg",`Etapa «${S.stage}» importada: ${S.notes.length} viñetas, ${Object.keys(imgsToStore()).length} páginas.`,"o")}
+  catch(_){say("#offMsg","Ese fichero no es una etapa de Roadbook GPS. Usa el que guarda «Guardar sin conexión».","e")}};
+if(S.id!==SEEDID)idb.get(S.id).then(m=>{if(m){IMGS={...m,legend:SEEDIMG.legend};raceRender()}});
+fillFields();sortNotes();renderNotes();renderAnchors();renderStages();raceRender();
+{const r=ls.get("rbgps-role");if(r)setRole(r);else if(!HAS)$("#roleView").hidden=false}
+if(!HAS&&(location.protocol==="https:"||location.hostname==="localhost")&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+</script>
