@@ -154,11 +154,13 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
 .prem{position:absolute;right:6px;top:6px;background:#111;color:#fff;border-radius:6px;padding:4px 10px;font:700 clamp(30px,9vw,48px)/1 var(--display);font-variant-numeric:tabular-nums}
 .pbtn{display:flex;gap:6px}.pbtn button{flex:1;padding:12px 6px;min-width:0}
 .pbtn .cal{background:var(--hi);color:#1b1810;border-color:var(--hi);font-weight:700}
-@media (orientation:landscape){.pilot{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}.pilot>*{grid-column:1;align-self:center}.pilot>#pNext{grid-row:1}.pilot>.ptop{grid-row:2}.pilot>.pdanger{grid-row:3}.pilot>.pbtn{grid-row:5;align-self:end}.pilot>#pRose{grid-column:2;grid-row:1/5;align-self:stretch}.pilot>.pcap{grid-column:2;grid-row:5}.pilot{gap:6px}.pspd strong{font-size:clamp(40px,18vh,90px)}.pcap strong{font-size:clamp(28px,13vh,64px)}.pcap span{font-size:clamp(20px,9vh,44px)}.pdanger{font-size:clamp(26px,10vh,54px);padding:4px}.prem{font-size:clamp(22px,8vh,40px)}.pbtn button{padding:8px 6px}.plim{width:60px;height:60px;border-width:6px;font-size:28px}.pilot .pcap{display:flex;gap:10px;justify-content:center;align-items:baseline}.pilot .pcap strong{font-size:clamp(22px,8vh,40px)}.pilot .pcap span{font-size:clamp(18px,7vh,32px)}.ptxt{font-size:15px}}
+@media (orientation:landscape){.pilot{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}.pilot>*{grid-column:1;align-self:center}.pilot>#pNext{grid-row:1}.pilot>.ptop{grid-row:2}.pilot>.pdanger{grid-row:3}.pilot>.pbtn{grid-row:5;align-self:end}.pilot>#pRose{grid-column:2;grid-row:1/5;align-self:stretch}.pilot>.pcap{grid-column:2;grid-row:5}.pilot{gap:6px}.pspd strong{font-size:clamp(40px,18vh,90px)}.pcap strong{font-size:clamp(28px,13vh,64px)}.pcap span{font-size:clamp(20px,9vh,44px)}.pdanger{font-size:clamp(26px,10vh,54px);padding:4px}.prem{font-size:clamp(22px,8vh,40px)}.pbtn button{padding:8px 2px;flex:1 1 0;font-size:12px}.plim{width:60px;height:60px;border-width:6px;font-size:28px}.pilot .pcap{display:flex;gap:10px;justify-content:center;align-items:baseline}.pilot .pcap strong{font-size:clamp(22px,8vh,40px)}.pilot .pcap span{font-size:clamp(18px,7vh,32px)}.ptxt{font-size:15px}}
 .picklist{flex:1;min-height:0;overflow:auto;display:grid;gap:6px;align-content:start;background:var(--bg);border-radius:6px;padding:6px}
 .pk{display:grid;gap:3px;text-align:left;padding:6px;border:2px solid var(--line);border-radius:6px;background:var(--panel);font-weight:400}.pk.cur{border:4px solid var(--fg)}.pk b{font:700 20px var(--display)}.pk .vig{cursor:pointer}
 .gz{display:inline-block;background:var(--hi);color:#1b1810;border-radius:4px;padding:1px 8px;font:600 16px var(--display);margin:1px 2px;vertical-align:middle}.gz b{font-weight:800}
 .ri.next .gz{font-size:21px;padding:2px 10px}.ri.next .foot .chip{font-size:18px}.ptxt .gz{font-size:19px}
+#hideView{position:fixed;inset:0;z-index:100;background:#000;color:#ddd;display:grid;place-content:center;justify-items:center;gap:6px;user-select:none;-webkit-user-select:none;touch-action:none}#hvClock{font:300 clamp(64px,18vw,160px)/1 system-ui,sans-serif}#hvDate{font:400 18px system-ui,sans-serif;color:#999}
+.pbtn{flex-wrap:wrap}.pbtn button{flex:1 1 28%}
 .rolebtn{font:700 30px var(--display);padding:22px;display:grid;gap:4px}.rolebtn small{font:400 14px var(--body);color:var(--muted)}
 /* Carrera v2 */
 .race2{display:grid;gap:10px;grid-template-columns:1fr}
@@ -215,6 +217,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <button role="tab" data-tab="roadbook" aria-selected="false">Roadbook</button>
   <button role="tab" data-tab="puntos" aria-selected="false">Puntos</button>
   <button role="tab" data-tab="track" aria-selected="false">Track</button>
+  <button id="hideBtn" style="flex:0 0 auto">Ocultar</button>
   <button id="roleBtn" style="flex:0 0 auto">Piloto</button>
   <button id="legendBtn" aria-label="Leyenda de símbolos" style="flex:0 0 auto">?</button>
   <div class="stagename" id="stageName"></div>
@@ -348,8 +351,9 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <div class="pnext" id="pNext"></div>
   <svg id="pRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg>
   <div class="pcap"><strong id="pCap">—</strong><span id="pRel"></span></div>
-  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Estoy en la actual ✓</button><button id="pPick">Viñeta…</button><button id="pProj">Proyectar</button><button id="pExit">Copiloto</button></div>
+  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Estoy en la actual ✓</button><button id="pPick">Viñeta…</button><button id="pProj">Proyectar</button><button id="pHide">Ocultar</button><button id="pExit">Copiloto</button></div>
 </div>
+<div id="hideView" hidden><div id="hvClock">00:00</div><div id="hvDate"></div></div>
 <div class="modal" id="pickView" hidden>
   <div class="row"><strong style="color:#fff;flex:1;font:700 22px var(--display)">¿En qué viñeta estás?</strong><button id="pickClose" class="primary">Cerrar</button></div>
   <div id="pickList" class="picklist"></div>
@@ -566,7 +570,7 @@ let TRIP=num((ls.get("rbgps-trip-"+S.id)||{}).v)??0;
 let tripDirty=false;setInterval(()=>{if(tripDirty){ls.set("rbgps-trip-"+S.id,{v:TRIP});tripDirty=false}},2000);
 const setTrip=v=>{TRIP=Math.max(0,v);tripDirty=true;raceRender()};
 let actx=null;
-function beep(n,f){try{navigator.vibrate&&navigator.vibrate(Array(n).fill([220,120]).flat())}catch(e){}
+function beep(n,f){if(HID)return;try{navigator.vibrate&&navigator.vibrate(Array(n).fill([220,120]).flat())}catch(e){}
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();for(let k=0;k<n;k++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f||1200;o.connect(g);g.connect(actx.destination);
     const t=actx.currentTime+k*0.3;g.gain.setValueAtTime(0.5,t);g.gain.setValueAtTime(0,t+0.18);o.start(t);o.stop(t+0.2)}}catch(e){}}
 function onOrient(e){let h=null;if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==="number")h=360-e.alpha;
@@ -826,6 +830,16 @@ $("#dl").onclick=async()=>{const g=gpx();if(!g){say("#exMsg",EST&&EST.error||"Fa
 
 /* ---------- Arranque ---------- */
 function onData(){EST=null;if(!$("#t-track").hidden)drawTrack();raceRender()}
+/* ---------- Ocultar la app ---------- */
+var HID=false,hvT=null;
+function hvTick(){const d=new Date();$("#hvClock").textContent=d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});$("#hvDate").textContent=d.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"})}
+function hideApp(){HID=true;hvTick();$("#hideView").hidden=false;try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+$("#hideBtn").onclick=hideApp;$("#pHide").onclick=hideApp;
+{const hv=$("#hideView"),off=()=>{clearTimeout(hvT);hvT=null};
+ hv.addEventListener("pointerdown",()=>{off();hvT=setTimeout(()=>{HID=false;hv.hidden=true;raceRender()},1000)});
+ ["pointerup","pointercancel","pointerleave"].forEach(ev=>hv.addEventListener(ev,off));hv.addEventListener("contextmenu",e=>e.preventDefault())}
+setInterval(()=>{if(HID)hvTick()},10000);
+
 /* ---------- Elegir viñeta (me he perdido) ---------- */
 function openPick(again){const notes=notesSorted();let ci=0;notes.forEach((n,i)=>{if(n.km<=TRIP+0.005)ci=i});
   $("#pickList").innerHTML=notes.map((n,i)=>`<button class="pk${i===ci?" cur":""}" data-km="${n.km}"><b>Nº ${esc(n.n??"–")} · km ${n.km.toFixed(2)}${n.cap!==null?" · CAP "+n.cap+"°":""}${n.danger?" · "+"!".repeat(n.danger):""}${n.cp?" · CP":""}</b>${vigHTML(n,false)}${n.text?`<span>${esc(n.text)}</span>`:""}</button>`).join("")||`<p class="hint">Sin viñetas.</p>`;
