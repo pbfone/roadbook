@@ -130,7 +130,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
 .modal img{flex:1;min-height:0;object-fit:contain;width:100%;background:#fff;border-radius:4px}
 .offline{font-size:13px;color:var(--ok);margin:0;text-align:center}
 /* Modo piloto */
-.pilot{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:grid;gap:8px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;
+.pilot{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--fg);display:grid;gap:8px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
   padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pspd{display:flex;align-items:baseline;gap:6px}
@@ -147,12 +147,12 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
 .pcap strong{font:700 clamp(36px,11vw,72px)/1 var(--display)}
 .pcap span{font:700 clamp(24px,8vw,54px)/1 var(--display);color:var(--cap);text-align:center}
 .pcap span.bad{color:var(--warn)}.pcap span.ok{color:var(--ok)}
-.pnext{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.pnext{position:relative;min-width:0}.ptxt{font:600 18px var(--display);padding-top:2px;overflow-wrap:anywhere}
 .pnext .vig{border:2px solid var(--line);cursor:default}
-.prem{font:700 clamp(30px,9vw,48px)/1 var(--display);font-variant-numeric:tabular-nums}
+.prem{position:absolute;right:6px;top:6px;background:#111;color:#fff;border-radius:6px;padding:4px 10px;font:700 clamp(30px,9vw,48px)/1 var(--display);font-variant-numeric:tabular-nums}
 .pbtn{display:flex;gap:6px}.pbtn button{flex:1;padding:12px 6px;min-width:0}
 .pbtn .cal{background:var(--hi);color:#1b1810;border-color:var(--hi);font-weight:700}
-@media (orientation:landscape){.pilot{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}.pilot>*{grid-column:2;align-self:center}.pilot>#pRose{grid-column:1;grid-row:1/6;align-self:stretch}.pilot>.pbtn{align-self:end}.pilot{gap:6px}.pspd strong{font-size:clamp(40px,18vh,90px)}.pcap strong{font-size:clamp(28px,13vh,64px)}.pcap span{font-size:clamp(20px,9vh,44px)}.pdanger{font-size:clamp(26px,10vh,54px);padding:4px}.prem{font-size:clamp(22px,8vh,40px)}.pbtn button{padding:8px 6px}.plim{width:60px;height:60px;border-width:6px;font-size:28px}}
+@media (orientation:landscape){.pilot{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}.pilot>*{grid-column:1;align-self:center}.pilot>#pNext{grid-row:1}.pilot>.ptop{grid-row:2}.pilot>.pdanger{grid-row:3}.pilot>.pbtn{grid-row:5;align-self:end}.pilot>#pRose{grid-column:2;grid-row:1/5;align-self:stretch}.pilot>.pcap{grid-column:2;grid-row:5}.pilot{gap:6px}.pspd strong{font-size:clamp(40px,18vh,90px)}.pcap strong{font-size:clamp(28px,13vh,64px)}.pcap span{font-size:clamp(20px,9vh,44px)}.pdanger{font-size:clamp(26px,10vh,54px);padding:4px}.prem{font-size:clamp(22px,8vh,40px)}.pbtn button{padding:8px 6px}.plim{width:60px;height:60px;border-width:6px;font-size:28px}.pilot .pcap{display:flex;gap:10px;justify-content:center;align-items:baseline}.pilot .pcap strong{font-size:clamp(22px,8vh,40px)}.pilot .pcap span{font-size:clamp(18px,7vh,32px)}.ptxt{font-size:15px}}
 .rolebtn{font:700 30px var(--display);padding:22px;display:grid;gap:4px}.rolebtn small{font:400 14px var(--body);color:var(--muted)}
 /* Carrera v2 */
 .race2{display:grid;gap:10px;grid-template-columns:1fr}
@@ -335,9 +335,9 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
     <div class="ptrip"><span>trip</span><b id="pTrip">0.00</b></div>
   </div>
   <div class="pdanger" id="pDanger" hidden></div>
+  <div class="pnext" id="pNext"></div>
   <svg id="pRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg>
   <div class="pcap"><strong id="pCap">—</strong><span id="pRel"></span></div>
-  <div class="pnext" id="pNext"></div>
   <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Calibrar ▶ siguiente</button><button id="pExit">Copiloto</button></div>
 </div>
 <div class="modal" id="roleView" hidden style="justify-content:center">
@@ -631,9 +631,9 @@ function vigBox(n){
   return{src:IMGS[String(n.page)],y0:Math.max(0,c-rh*0.68),y1:Math.min(1,c+rh*0.68)};
 }
 const IMGAR={};
-function vigHTML(n,small){const b=vigBox(n);if(!b)return"";
+function vigHTML(n,small,xa,xb){const b=vigBox(n);if(!b)return"";
   if(!(b.src in IMGAR)){IMGAR[b.src]=0;const i=new Image();i.onload=()=>{IMGAR[b.src]=i.naturalHeight/i.naturalWidth;raceRender()};i.src=b.src;return""}
-  const r=IMGAR[b.src];if(!r)return"";const x0=0.03,x1=0.97,w=x1-x0,h=b.y1-b.y0;
+  const r=IMGAR[b.src];if(!r)return"";const x0=xa??0.03,x1=xb??0.97,w=x1-x0,h=b.y1-b.y0;
   return `<div class="vig${small?" sm":""}" data-page="${esc(n.page)}" style="--ar:${(w/(h*r)).toFixed(4)}"><img alt="Viñeta ${esc(n.n??"")}" src="${b.src}" style="width:${(100/w).toFixed(3)}%;left:${(-x0/w*100).toFixed(3)}%;top:${(-b.y0/h*100).toFixed(3)}%"></div>`}
 
 /* ---------- Pantalla de carrera ---------- */
@@ -837,7 +837,8 @@ function pilotRender(c){
     [["3",0.3],["1",0.1]].forEach(([k,lim2])=>{const key="p"+k+next.km;if(rem<=lim2&&!G.alerted[key]){G.alerted[key]=1;if(G.on)beep(next.danger,1500)}})}
   else if(next&&next.dz&&rem<=0.3){dg.hidden=false;dg.className="pdanger z";dg.textContent="ZONA "+next.dz+" en "+m+" m"}
   else dg.hidden=true;
-  $("#pNext").innerHTML=next?vigHTML(next,false)+`<div class="prem">${rem<1?m+" m":rem.toFixed(1)+" km"}</div>`:"";
+  const port=innerHeight>innerWidth;
+  $("#pNext").innerHTML=next?vigHTML(next,false,port?0.30:0.27,port?0.82:0.97)+(next.text?`<div class="ptxt">${esc(next.text)}</div>`:"")+`<div class="prem">${rem<1?m+" m":rem.toFixed(1)+" km"}</div>`:"";
 }
 $("#pGps").onclick=()=>$("#gpsBtn").click();$("#pCal").onclick=()=>$("#calBtn").click();
 $("#pExit").onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}setRole("copi")};
