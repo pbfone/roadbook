@@ -288,9 +288,10 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
       <label class="wide">Etapas en esta tablet<select id="stageSel" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)"></select></label>
       <label class="wide">Importar etapa (fichero guardado desde claude.ai)<input id="importFile" type="file" accept=".html,.htm,.json,text/html,application/json"></label>
     </div>
-    <p class="hint">Flujo: en claude.ai lees las fotos y pulsas «Guardar sin conexión»; en la app instalada, «Importar etapa» con ese fichero. Importar funciona sin cobertura.</p>
+    <p class="hint">Las etapas publicadas se descargan solas al abrir la app con cobertura, o con «Buscar etapas publicadas». También puedes importar un fichero guardado desde claude.ai.</p>
     <div class="row">
-      <button id="saveOff" class="primary">Guardar sin conexión (.html)</button>
+      <button id="pullBtn" class="primary">Buscar etapas publicadas</button>
+      <button id="saveOff">Guardar sin conexión (.html)</button>
       <button id="newStage">Nueva etapa</button>
     </div>
     <p class="msg" id="offMsg"></p>
@@ -858,8 +859,21 @@ $("#importFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";
     if(!j||!j.state||!Array.isArray(j.state.notes))throw 0;
     switchTo(j.state,j.images||{},true);say("#offMsg",`Etapa «${S.stage}» importada: ${S.notes.length} viñetas, ${Object.keys(imgsToStore()).length} páginas.`,"o")}
   catch(_){say("#offMsg","Ese fichero no es una etapa de Roadbook GPS. Usa el que guarda «Guardar sin conexión».","e")}};
+async function pullStages(manual){
+  if(HAS||location.protocol==="file:")return;
+  try{const r=await fetch("stages/index.json",{cache:"no-store"});if(!r.ok)throw 0;const list=await r.json(),got=ls.get("rbgps-pub")||{};let n=0,last=null;
+    for(const it of list){if(got[it.id]===it.updated)continue;
+      const j=await(await fetch("stages/"+it.file,{cache:"no-store"})).json();if(!j||!j.state)continue;
+      j.state.id=it.id;ls.set("rbgps-"+it.id,j.state);const im={...(j.images||{})};delete im.legend;await idb.put(it.id,im);got[it.id]=it.updated;n++;last={st:j.state,im}}
+    ls.set("rbgps-pub",got);
+    if(last){switchTo(last.st,last.im,false);say("#offMsg",`${n} etapa(s) descargada(s). Cargada «${S.stage}».`,"o");say("#raceMsg",`Etapa «${S.stage}» descargada y cargada.`,"o")}
+    else{renderStages();if(manual)say("#offMsg","No hay etapas nuevas.","o")}
+  }catch(e){if(manual)say("#offMsg","No se pudo buscar: hace falta cobertura.","e")}
+}
+$("#pullBtn").onclick=()=>pullStages(true);
 if(S.id!==SEEDID)idb.get(S.id).then(m=>{if(m){IMGS={...m,legend:SEEDIMG.legend};raceRender()}});
 fillFields();sortNotes();renderNotes();renderAnchors();renderStages();raceRender();
 {const r=ls.get("rbgps-role");if(r)setRole(r);else if(!HAS)$("#roleView").hidden=false}
+pullStages(false);
 if(!HAS&&(location.protocol==="https:"||location.hostname==="localhost")&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script>
