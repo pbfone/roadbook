@@ -348,7 +348,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <div class="pnext" id="pNext"></div>
   <svg id="pRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg>
   <div class="pcap"><strong id="pCap">—</strong><span id="pRel"></span></div>
-  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Estoy en la actual ✓</button><button id="pPick">Viñeta…</button><button id="pExit">Copiloto</button></div>
+  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pCal" class="cal">Estoy en la actual ✓</button><button id="pPick">Viñeta…</button><button id="pProj">Proyectar</button><button id="pExit">Copiloto</button></div>
 </div>
 <div class="modal" id="pickView" hidden>
   <div class="row"><strong style="color:#fff;flex:1;font:700 22px var(--display)">¿En qué viñeta estás?</strong><button id="pickClose" class="primary">Cerrar</button></div>
@@ -845,7 +845,7 @@ function pilotRender(c){
   $("#pSpd").textContent=G.spd===null?"—":Math.round(G.spd*3.6);$("#pTrip").textContent=TRIP.toFixed(2);{const all=notesSorted();$("#pLeft").textContent=all.length?Math.max(0,all[all.length-1].km-TRIP).toFixed(2):"—"}
   $("#pLim").hidden=!lim;if(lim)$("#pLim").textContent=lim;
   $("#pilot").classList.toggle("over",!!(lim&&G.spd!==null&&G.spd*3.6>lim+1));
-  $("#pGps").hidden=G.on;
+  $("#pGps").hidden=G.on;$("#pProj").textContent=PROJ?"Quitar proy.":"Proyectar";
   const moving=G.spd!==null?G.spd>1.2:G.course!==null;
   let hd=null;if(moving&&G.course!==null)hd=G.course;else if(G.compass!==null)hd=G.compass;else if(G.course!==null)hd=G.course;
   let b=null,lab="—";const t=PROJ?navTarget():null;
@@ -864,7 +864,7 @@ function pilotRender(c){
   const port=innerHeight>innerWidth;
   $("#pNext").innerHTML=next?vigHTML(next,false,port?0.30:0.27,port?0.82:0.97)+(next.text?`<div class="ptxt">${esc(next.text)} ${glossHTML(next.text)}</div>`:"")+`<div class="prem">${rem<1?m+" m":rem.toFixed(1)+" km"}</div>`:"";
 }
-$("#pGps").onclick=()=>$("#gpsBtn").click();$("#pCal").onclick=()=>$("#calBtn").click();
+$("#pGps").onclick=()=>$("#gpsBtn").click();$("#pProj").onclick=()=>{(PROJ?$("#projOff"):$("#projBtn")).click();const m=$("#raceMsg");if(!PROJ&&m.textContent){$("#pRel").textContent=m.textContent;$("#pRel").className="bad"}};$("#pCal").onclick=()=>$("#calBtn").click();
 $("#pExit").onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}setRole("copi")};
 $("#roleCopi").onclick=()=>setRole("copi");$("#rolePilot").onclick=()=>setRole("pilot",true);$("#toPilot").onclick=()=>setRole("pilot",true);$("#roleBtn").onclick=()=>setRole("pilot",true);
 
