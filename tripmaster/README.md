@@ -1,6 +1,6 @@
 # Rally Trip (tripmaster)
 
-PWA independiente: rumbo GPS y velocidad, con alarma por encima de 90 km/h y pantalla siempre encendida.
+PWA independiente: rumbo GPS y velocidad (alarma >90 km/h) y botón «CAP + km» que guía a un punto proyectado desde la posición actual (corrección izq/dcha, distancia restante, aviso de llegada).
 
 - URL: `https://pbfone.github.io/roadbook/tripmaster/` (GitHub Pages desde `main`).
 - Prueba sin coche: añadir `#sim` a la URL.

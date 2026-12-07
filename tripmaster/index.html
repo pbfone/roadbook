@@ -11,84 +11,166 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Rally Trip</title>
 <style>
-:root{--bg:#000;--ink:#fff;--dim:#8a8a8a;--line:#262626;--acc:#ffd400;--bad:#ff2d2d;--ok:#2bd46a}
+:root{--bg:#000;--ink:#fff;--dim:#8a8a8a;--line:#262626;--acc:#ffd400;--bad:#ff2d2d;--ok:#2bd46a;--btn:#161616}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-.app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template-rows:auto 1fr 1fr}
+.app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template-rows:auto 1fr 1fr auto}
 .bar{display:flex;justify-content:space-between;padding:6px 12px;font-size:14px;color:var(--dim)}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--bad);display:inline-block;vertical-align:middle;margin-right:6px}
 .dot.ok{background:var(--ok)}.dot.mid{background:var(--acc)}
-.cell{display:flex;flex-direction:column;justify-content:center;align-items:center;border-top:1px solid var(--line);position:relative}
+.cell{display:flex;flex-direction:column;justify-content:center;align-items:center;border-top:1px solid var(--line);position:relative;overflow:hidden}
 .lbl{font-size:15px;color:var(--dim);letter-spacing:.05em}
 .big{font-variant-numeric:tabular-nums;font-weight:800;line-height:.95;font-size:clamp(80px,30vw,220px)}
+.nav .big{font-size:clamp(64px,22vw,170px)}
 .cap{color:var(--acc)}
 .unit{font-size:18px;color:var(--dim)}
 .meter{width:80%;height:14px;border-radius:7px;background:var(--line);margin-top:10px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--ok)}
 .alarm .spd{background:var(--bad);animation:fl .5s steps(2) infinite}
+.arrived .capc{background:var(--ok);animation:fl .5s steps(2) infinite}
 @keyframes fl{50%{background:transparent}}
+#guide{display:none;align-items:center;gap:14px;margin-top:6px}
+.nav #guide{display:flex}
+#garr{width:clamp(56px,16vw,96px);height:clamp(56px,16vw,96px);transition:transform .25s linear}
+#gtxt2{font-variant-numeric:tabular-nums;font-weight:800;font-size:clamp(22px,6.5vw,40px);line-height:1.1}
+#ginfo{font-size:clamp(15px,4vw,20px);color:var(--dim);font-variant-numeric:tabular-nums}
+.foot{display:flex;gap:6px;padding:6px 8px}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:10px;min-height:52px;font-size:18px;flex:1}
+button:active{background:var(--acc);color:#000}
+#bnav{background:var(--acc);color:#000;border:0}
+#boff{display:none}.nav #boff{display:block}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
+.sheet.on{display:flex}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;width:min(420px,100%)}
+.flds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld{border:2px solid var(--line);border-radius:10px;padding:6px 10px;text-align:center}
+.fld.on{border-color:var(--acc)}
+.fld span{display:block;font-size:13px;color:var(--dim)}
+.fld b{display:block;font-size:42px;font-variant-numeric:tabular-nums;min-height:1.1em}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.acts{display:flex;gap:8px;margin-top:10px}
 #start{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
-#start button{font:inherit;font-weight:800;font-size:24px;padding:0 28px;min-height:64px;background:var(--acc);color:#000;border:0;border-radius:12px}
+#start button{flex:none;font-weight:800;font-size:24px;padding:0 28px;min-height:64px;background:var(--acc);color:#000;border:0}
 #start p{color:var(--dim);max-width:360px;margin:0}
 @media (orientation:landscape){
- .app{grid-template-rows:auto 1fr;grid-template-columns:1fr 1fr}
- .bar{grid-column:1/-1}.cell+.cell{border-left:1px solid var(--line)}
- .big{font-size:clamp(80px,40vh,260px)}
+ .app{grid-template-rows:auto 1fr auto;grid-template-columns:1fr 1fr}
+ .bar,.foot{grid-column:1/-1}.cell+.cell{border-left:1px solid var(--line)}
+ .big{font-size:clamp(70px,34vh,240px)}.nav .big{font-size:clamp(56px,22vh,170px)}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="start">
  <h1 style="margin:0">Rally Trip</h1>
- <p>Rumbo y velocidad por GPS. Alarma por encima de 90 km/h.</p>
+ <p>Rumbo y velocidad por GPS. Alarma por encima de 90 km/h. Navegación a CAP + km.</p>
  <button id="go">Arrancar GPS</button>
  <p id="err" style="color:var(--bad)"></p>
 </div>
 <div class="app" id="app">
  <div class="bar"><span><span class="dot" id="gdot"></span><span id="gtxt">Buscando GPS…</span></span><span id="acc"></span></div>
- <div class="cell"><span class="lbl">RUMBO</span><span class="big cap" id="cap">---</span><span class="unit" id="card">&nbsp;</span></div>
+ <div class="cell capc">
+  <span class="lbl">RUMBO</span><span class="big cap" id="cap">---</span><span class="unit" id="card">&nbsp;</span>
+  <div id="guide">
+   <svg id="garr" viewBox="-50 -50 100 100"><circle r="46" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="4"/><path d="M0-42 L20 22 L0 10 L-20 22Z" fill="currentColor"/></svg>
+   <div><div id="gtxt2">--</div><div id="ginfo">--</div></div>
+  </div>
+ </div>
  <div class="cell spd"><span class="lbl">VELOCIDAD · MÁX 90</span><span class="big" id="spd">0</span><span class="unit">km/h</span><div class="meter"><i id="bar"></i></div></div>
+ <div class="foot"><button id="bnav">CAP + km</button><button id="boff">Quitar</button></div>
 </div>
+
+<div class="sheet" id="sh"><div class="card">
+ <div class="flds"><div class="fld on" id="fcap"><span>CAP (0–359)</span><b id="vcap"></b></div><div class="fld" id="fkm"><span>km</span><b id="vkm"></b></div></div>
+ <div class="keys" id="keys"></div>
+ <div class="acts"><button id="kcan">Cancelar</button><button id="kok" style="background:var(--acc);color:#000;border:0">Ir</button></div>
+</div></div>
+
 <script>
 {
-const LIM=90,R=6371000,rad=Math.PI/180,$=id=>document.getElementById(id);
-let last=null,anchor=null,heading=null,speed=0,lastFix=0,actx=null,beepT=0,sim=null;
+const LIM=90,R=6371000,rad=Math.PI/180,$=id=>document.getElementById(id),LS='rallytrip-nav';
+let last=null,anchor=null,heading=null,speed=0,lastFix=0,actx=null,beepT=0,sim=null,acc=999;
+let nav=null; // {cap,km,o:{lat,lon},t:{lat,lon},min,done}
+try{nav=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+const saveNav=()=>{try{localStorage.setItem(LS,JSON.stringify(nav))}catch(e){}};
 const hav=(a,b)=>{const dLa=(b.lat-a.lat)*rad,dLo=(b.lon-a.lon)*rad;const h=Math.sin(dLa/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const brg=(a,b)=>{const y=Math.sin((b.lon-a.lon)*rad)*Math.cos(b.lat*rad);const x=Math.cos(a.lat*rad)*Math.sin(b.lat*rad)-Math.sin(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((b.lon-a.lon)*rad);return (Math.atan2(y,x)/rad+360)%360};
+const dest=(o,b,d)=>{const f1=o.lat*rad,l1=o.lon*rad,th=b*rad,dr=d/R;const f2=Math.asin(Math.sin(f1)*Math.cos(dr)+Math.cos(f1)*Math.sin(dr)*Math.cos(th));const l2=l1+Math.atan2(Math.sin(th)*Math.sin(dr)*Math.cos(f1),Math.cos(dr)-Math.sin(f1)*Math.sin(f2));return{lat:f2/rad,lon:((l2/rad+540)%360)-180}};
 const card=d=>['N','NE','E','SE','S','SO','O','NO'][Math.round(d/45)%8];
+const p3=d=>String(Math.round(d)%360).padStart(3,'0');
 
 function onPos(p){
  const c=p.coords,t=p.timestamp||Date.now(),pt={lat:c.latitude,lon:c.longitude,t};
- lastFix=Date.now();$('acc').textContent='±'+Math.round(c.accuracy)+' m';
- if(c.accuracy>30){status();return}
+ lastFix=Date.now();acc=c.accuracy;$('acc').textContent='±'+Math.round(acc)+' m';
+ if(acc>30){status();return}
  let v=(c.speed!=null&&!isNaN(c.speed))?c.speed:null;
  if(v==null&&last){const dt=(t-last.t)/1000;v=dt>0?hav(last,pt)/dt:0}
  v=v||0;speed=v<0.5?v:speed*0.3+v*0.7;
  if(v>1.5&&c.heading!=null&&!isNaN(c.heading))heading=c.heading;
  else if(anchor&&hav(anchor,pt)>=8){heading=brg(anchor,pt);anchor=pt}
  if(!anchor||v<0.5)anchor=pt;
- last=pt;render();
+ last=pt;
+ if(nav&&!nav.o)fixOrigin(pt);
+ render();
 }
+function fixOrigin(pt){nav.o={lat:pt.lat,lon:pt.lon};nav.t=dest(nav.o,nav.cap,nav.km*1000);nav.min=nav.km*1000;nav.done=false;saveNav()}
+
 function render(){
  const k=speed*3.6;
  $('spd').textContent=Math.round(k);
  $('bar').style.width=Math.min(100,k/LIM*100)+'%';
  $('bar').style.background=k>LIM?'var(--bad)':k>LIM-10?'var(--acc)':'var(--ok)';
- if(heading!=null){$('cap').textContent=String(Math.round(heading)%360).padStart(3,'0');$('card').textContent=card(heading)}
+ if(heading!=null){$('cap').textContent=p3(heading);$('card').textContent=card(heading)}
  const over=k>LIM+0.5;$('app').classList.toggle('alarm',over);
- if(over&&Date.now()-beepT>800){beepT=Date.now();beep()}
- status();
+ if(over&&Date.now()-beepT>800){beepT=Date.now();beep(2200)}
+ guide();status();
 }
+
+function guide(){
+ const app=$('app');app.classList.toggle('nav',!!nav);
+ if(!nav){app.classList.remove('arrived');return}
+ if(!nav.o||!last){$('gtxt2').textContent='CAP '+p3(nav.cap);$('ginfo').textContent=nav.km.toFixed(2)+' km · esperando GPS';return}
+ const d=hav(last,nav.t),b=brg(last,nav.t);
+ // llegada: a <30 m, o ya pasado (la distancia vuelve a crecer tras acercarse a <80 m)
+ if(d<nav.min)nav.min=d;
+ if(!nav.done&&(d<30||(nav.min<80&&d>nav.min+20))){nav.done=true;saveNav();beep(1500);setTimeout(()=>beep(1800),250);setTimeout(()=>beep(2100),500)}
+ app.classList.toggle('arrived',nav.done);
+ if(nav.done){$('gtxt2').textContent='LLEGADO';$('ginfo').textContent='CAP '+p3(nav.cap)+' · '+nav.km.toFixed(2)+' km';$('garr').style.transform='rotate(0deg)';$('garr').style.color='var(--ok)';return}
+ let dv=heading==null?0:((b-heading+540)%360)-180;const ad=Math.abs(Math.round(dv));
+ $('garr').style.transform='rotate('+dv+'deg)';
+ $('garr').style.color=ad<=5?'var(--ok)':ad<=20?'var(--acc)':'var(--bad)';
+ $('gtxt2').textContent=ad<=5?'RECTO':(dv>0?'DCHA ':'IZQ ')+ad+'°';
+ $('ginfo').textContent='Ir a '+p3(b)+' · quedan '+(d/1000).toFixed(2)+' km';
+}
+
 function status(){
- const age=(Date.now()-lastFix)/1000,a=parseFloat($('acc').textContent.slice(1))||999,d=$('gdot');
+ const age=(Date.now()-lastFix)/1000,d=$('gdot');
  if(!lastFix||age>5){d.className='dot';$('gtxt').textContent='Buscando GPS…'}
- else if(a<=15){d.className='dot ok';$('gtxt').textContent=sim?'SIMULACIÓN':'GPS OK'}
+ else if(acc<=15){d.className='dot ok';$('gtxt').textContent=sim?'SIMULACIÓN':'GPS OK'}
  else{d.className='dot mid';$('gtxt').textContent='GPS débil'}
 }
-function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=2200;g.gain.value=.3;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.18)}catch(e){}if(navigator.vibrate)navigator.vibrate(150)}
+function beep(f){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.3;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.18)}catch(e){}if(navigator.vibrate)navigator.vibrate(150)}
 async function wake(){try{if('wakeLock'in navigator)await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+
+// Teclado CAP + km
+let fCap='',fKm='',act='cap';
+const keys=[1,2,3,4,5,6,7,8,9,'.',0,'⌫'];
+$('keys').innerHTML=keys.map(k=>'<button data-k="'+k+'">'+k+'</button>').join('');
+const showF=()=>{$('vcap').textContent=fCap||' ';$('vkm').textContent=fKm||' ';$('fcap').classList.toggle('on',act==='cap');$('fkm').classList.toggle('on',act==='km')};
+$('fcap').onclick=()=>{act='cap';showF()};$('fkm').onclick=()=>{act='km';showF()};
+$('keys').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k==null)return;
+ if(act==='cap'){if(k==='⌫')fCap=fCap.slice(0,-1);else if(k!=='.'&&fCap.length<3){fCap=(fCap==='0'?'':fCap)+k;if(fCap.length===3){act='km'}}}
+ else{if(k==='⌫')fKm=fKm.slice(0,-1);else if(k==='.'){if(!fKm.includes('.'))fKm=(fKm||'0')+'.'}else if(fKm.replace('.','').length<5)fKm+=k}
+ showF()};
+$('bnav').onclick=()=>{fCap=nav?String(nav.cap):'';fKm=nav?String(nav.km):'';act='cap';showF();$('sh').classList.add('on')};
+$('kcan').onclick=()=>$('sh').classList.remove('on');
+$('kok').onclick=()=>{const c=parseInt(fCap,10),k=parseFloat(fKm);
+ if(isNaN(c)||c>359){act='cap';showF();return}if(!(k>0)){act='km';showF();return}
+ nav={cap:c,km:k,o:null};if(last&&Date.now()-lastFix<5000&&acc<=30)fixOrigin(last);saveNav();
+ $('sh').classList.remove('on');render()};
+$('boff').onclick=()=>{nav=null;saveNav();render()};
+
 $('go').onclick=()=>{
  try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
  if(!('geolocation'in navigator)){$('err').textContent='Este navegador no tiene GPS.';return}
@@ -97,9 +179,11 @@ $('go').onclick=()=>{
  try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d)}catch(e){}
 };
 setInterval(status,1000);
+render();
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(location.hash==='#sim'){$('start').style.display='none';let lat=31.63,lon=-8,h=40,t=Date.now(),v=20;
- sim=setInterval(()=>{h=(h+Math.random()*6-2+360)%360;v=Math.max(5,Math.min(30,v+Math.random()*4-1.5));t+=1000;lat+=v*Math.cos(h*rad)/R/rad;lon+=v*Math.sin(h*rad)/(R*Math.cos(lat*rad))/rad;onPos({timestamp:t,coords:{latitude:lat,longitude:lon,accuracy:6,speed:v,heading:h}})},1000)}
+ sim=setInterval(()=>{if(nav&&nav.t&&!nav.done&&last){const b=brg(last,nav.t);let dv=((b-h+540)%360)-180;h=(h+Math.max(-8,Math.min(8,dv))+Math.random()*4-2+360)%360}else h=(h+Math.random()*6-2+360)%360;
+  v=Math.max(5,Math.min(30,v+Math.random()*4-1.5));t+=1000;lat+=v*Math.cos(h*rad)/R/rad;lon+=v*Math.sin(h*rad)/(R*Math.cos(lat*rad))/rad;onPos({timestamp:t,coords:{latitude:lat,longitude:lon,accuracy:6,speed:v,heading:h}})},1000)}
 }
 </script>
 </body>
