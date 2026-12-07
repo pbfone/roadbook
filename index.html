@@ -744,8 +744,8 @@ function navTarget(){
   const notes=notesSorted(),A=anchorsResolved(notes);
   let est=null;if(A.some(a=>a.km===null)){if(!EST)EST=estimate();est=EST&&EST.est}
   const list=A.map(a=>({...a,km:a.km!==null?a.km:((est||[]).find(u=>u.name===a.name)||{}).km??null})).filter(a=>a.km!==null&&a.km>TRIP+0.05).sort((a,b)=>a.km-b.km);
-  const t=list[0];if(t)return{name:t.name,c:t.c,mode:`Siguiente punto con coordenadas · km ${t.km.toFixed(1)}`};
-  const st=A.find(a=>a.km===0);return st&&(!notes.length||TRIP<0.3)?{name:st.name,c:st.c,mode:"Enlace: flecha a la salida"}:null;
+  const st=A.find(a=>a.km===0);if(st&&TRIP<0.05&&G.pos&&hav(G.pos,st.c)>300)return{name:st.name,c:st.c,mode:"Enlace: flecha a la salida"};
+  const t=list[0];if(t)return{name:t.name,c:t.c,mode:`Siguiente punto con coordenadas · km ${t.km.toFixed(1)}`};return st&&(!notes.length||TRIP<0.3)?{name:st.name,c:st.c,mode:"Enlace: flecha a la salida"}:null;
 }
 function navRender(legCap,capMode){
   const t=navTarget(),moving=G.spd!==null?G.spd>1.2:G.course!==null;
