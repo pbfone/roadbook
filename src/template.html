@@ -239,6 +239,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <button id="hideBtn" style="flex:0 0 auto">Ocultar</button>
   <button id="roleBtn" style="flex:0 0 auto">Piloto</button>
   <button id="redBtn" style="flex:0 0 auto">Reducido</button>
+  <button id="refBtn" style="flex:0 0 auto" aria-label="Actualizar la app">↻</button>
   <button id="legendBtn" aria-label="Leyenda de símbolos" style="flex:0 0 auto">?</button>
   <div class="stagename" id="stageName"></div>
 </div>
@@ -374,7 +375,7 @@ svg.map{width:100%;height:auto;display:block;background:var(--bg);border-radius:
   <div id="pDune"><div class="dt cap"><span id="dNum">CAP</span><b id="dCap">—</b></div><div class="dt" id="dHdgBox"><svg id="dRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg><div class="dh"><span>mi rumbo</span><b id="dHdg">—</b><em id="dRel"></em></div></div><div class="dt s"><span>km/h</span><b id="dSpd">—</b></div><div class="dt s"><span>queda</span><b id="dLeft">—</b><em id="dTot"></em></div></div>
   <svg id="pRose" viewBox="-150 -150 300 300" role="img" aria-label="Flecha de rumbo"></svg>
   <div class="pcap"><strong id="pCap">—</strong><span id="pRel"></span><em id="pHdg"></em></div>
-  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pBack">◀ Atrás</button><button id="pCal" class="cal">Estoy en esta ✓</button><button id="pMore">⋯</button><button id="pDuneBtn" class="sec">Dunas</button><button id="pRed" class="sec">Reducido</button><button id="pPick" class="sec">Viñeta…</button><button id="pProj" class="sec">Proyectar</button><button id="pHide" class="sec">Ocultar</button><button id="pExit" class="sec">Copiloto</button></div>
+  <div class="pbtn"><button id="pGps" class="go">Arrancar GPS</button><button id="pBack">◀ Atrás</button><button id="pCal" class="cal">Estoy en esta ✓</button><button id="pMore">⋯</button><button id="pDuneBtn" class="sec">Dunas</button><button id="pRed" class="sec">Reducido</button><button id="pRef" class="sec">↻ Actualizar</button><button id="pPick" class="sec">Viñeta…</button><button id="pProj" class="sec">Proyectar</button><button id="pHide" class="sec">Ocultar</button><button id="pExit" class="sec">Copiloto</button></div>
 </div>
 <div id="hideView" hidden><div id="hvClock">00:00</div><div id="hvDate"></div></div>
 <div class="modal" id="pickView" hidden>
@@ -935,6 +936,10 @@ function pilotSt(){const e=$("#pSt");if(!e)return;if(!G.on){e.textContent="";ret
 setInterval(()=>{if(!$("#pilot").hidden)pilotSt()},1000);
 function setDune(on){$("#pilot").classList.toggle("dune",on);$("#pDuneBtn").textContent=on?"Salir de dunas":"Dunas";ls.set("rbgps-dune",on?"1":"");raceRender()}
 $("#pDuneBtn").onclick=()=>setDune(!$("#pilot").classList.contains("dune"));
+async function refreshApp(){ls.set("rbgps-trip-"+S.id,{v:TRIP});if(trkDirty){try{await idb.put("trk-"+S.id,TRK)}catch(e){}}
+  if(!navigator.onLine){alert("Sin cobertura: no se puede actualizar ahora.");return}
+  try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}location.reload()}
+$("#refBtn").onclick=$("#pRef").onclick=refreshApp;
 $("#redBtn").onclick=$("#pRed").onclick=()=>{location.href="tripmaster/"};
 $("#pMore").onclick=()=>$(".pbtn").classList.toggle("open");document.querySelectorAll(".pbtn .sec").forEach(b=>b.addEventListener("click",()=>$(".pbtn").classList.remove("open")));
 $("#pBack").onclick=()=>{const ns=notesSorted();let pi=-1;ns.forEach((n,i)=>{if(n.km<=TRIP+0.005)pi=i});if(pi<0)return;
