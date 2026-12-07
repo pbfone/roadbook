@@ -921,7 +921,7 @@ function pilotRender(c){
     $("#dCap").textContent=b===null?"—":Math.round(b)+"°";$("#dHdg").textContent=hd===null?"—":Math.round(hd)+"°";
     $("#dRel").textContent=r===null?"":(a<3?"recto":a+"° "+(r>0?"dcha ▶":"◀ izq"));$("#dHdgBox").className="dt "+(r===null?"":a<5?"ok":a>15?"bad":"");
     $("#dSpd").textContent=G.spd===null?"—":Math.round(G.spd*3.6);$("#dLeft").textContent=dT===null||dT===undefined?"—":dT<1?Math.max(0,Math.round(dT*100)*10)+" m":dT.toFixed(1)+" km"}
-  $("#pNext").innerHTML=next?`<div class="phead"><b>Nº ${esc(next.n??"")}</b> km ${next.km.toFixed(2)}</div>`+vigHTML(next,false,port?0.33:0.36,0.80)+(next.text?`<div class="ptxt">${esc(next.text)}</div>`:"")+`<div class="prem">${rem<1?m+" m":rem.toFixed(1)+" km"}</div>`:"";
+  $("#pNext").innerHTML=next?`<div class="phead"><b>Nº ${esc(next.n??"")}</b> km ${next.km.toFixed(2)}</div>`+vigHTML(next,false,next.bx?next.bx[0]:(port?0.33:0.36),next.bx?next.bx[1]:0.80)+(next.text?`<div class="ptxt">${esc(next.text)}</div>`:"")+`<div class="prem">${rem<1?m+" m":rem.toFixed(1)+" km"}</div>`:"";
 }
 $("#pGps").onclick=()=>$("#gpsBtn").click();$("#pProj").onclick=()=>{(PROJ?$("#projOff"):$("#projBtn")).click();const m=$("#raceMsg");if(!PROJ&&m.textContent){$("#pRel").textContent=m.textContent;$("#pRel").className="bad"}};$("#pCal").onclick=()=>$("#calBtn").click();
 function pilotSt(){const e=$("#pSt");if(!e)return;if(!G.on){e.textContent="";return}const age=G.fixT?Math.round((Date.now()-G.fixT)/1000):null;
